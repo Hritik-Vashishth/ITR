@@ -2,6 +2,14 @@
 
 ITR packages a local report in a small, inspectable text envelope. A human can verify it offline or explicitly deliver it to a private GitHub issue. Any authorized reader can retrieve the issue comment and verify its payload with the CLI or an independent implementation. ITR uses no AI model, AI API, hosted runner, or Python package dependencies.
 
+## Why ITR exists
+
+![Five-panel illustration of how ITR grew out of manually relaying context, logs, and results between tools, with human review and verifiable reports.](docs/images/itr-origin.webp)
+
+[Open the full-size illustration](docs/images/itr-origin.webp)
+
+## How ITR works
+
 ```mermaid
 flowchart TD
     R["Local report"] --> P["Pack with Base64 and SHA-256"]
@@ -12,10 +20,6 @@ flowchart TD
     G -->|No| X["Reject delivery"]
     C --> B["Read back and compare exact bytes"]
 ```
-
-## Why ITR exists
-
-![Five-panel illustration of how ITR grew out of manually relaying context, logs, and results between tools, with human review and verifiable reports.](docs/images/itr-origin.webp)
 
 ## Use cases
 
