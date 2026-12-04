@@ -18,6 +18,19 @@ I decided to make ITR open source so others facing the same problem could use it
 
 ![Why ITR exists: manual report forwarding compared with reviewed, verifiable ITR delivery](docs/why-itr.svg)
 
+## Public security and verification index
+
+| Resource | What it documents |
+|---|---|
+| [Security and cryptography register](docs/security-register.md) | Individual controls, authentication flow, test-by-test evidence, threat model and remaining gaps |
+| [Security policy](SECURITY.md) | Safe usage and responsible disclosure |
+| [Cryptographic source](itr_crypto.py) | HMAC-SHA256, random keys, protected local key files |
+| [Security source](itr_security.py) | Local screening and issue allowlist |
+| [Cryptography tests](test_crypto.py) | Seven scoped cryptographic regression methods |
+| [Relay and security tests](test_itr.py) | Original relay and additional adversarial regressions |
+
+**Review candidate:** implemented controls are not equivalent to full security qualification. See the register for evidence scopes and pending tests.
+
 ## Security before convenience
 
 **ITR exists to reduce manual relaying, not to remove security boundaries.** A faster communication channel is not worth accidental disclosure, unreviewed execution, or unverifiable evidence.
@@ -147,7 +160,7 @@ The tag is HMAC-SHA256 keyed by the 32-byte secret over the ASCII bytes of the d
 
 ### Cryptography test evidence
 
-Seven cryptographic regression tests passed on Linux x86-64 with Python 3.13.5: roundtrip, wrong key, recomputed-checksum forgery, unsigned downgrade, tag mutation, short key and key-file protections (including overwrite, permissive mode and symlink rejection). The tested crypto module and test file matched GitHub blob IDs `f2b39a7c962091ae9a136e5520a40b23cd3a1538` and `aa34a6fdce8866f43340013b8ff9ed8afc840b11` respectively. The local test used the unchanged ITR/1 envelope helper as a minimal fixture; the complete CLI and live GitHub transport were not executed for this candidate. No hosted CI was used.
+A prior scoped run was reported as seven cryptographic regression tests passed on Linux x86-64 with Python 3.13.5: roundtrip, wrong key, recomputed-checksum forgery, unsigned downgrade, tag mutation, short key and key-file protections (including overwrite, permissive mode and symlink rejection). The tested crypto module and test file matched GitHub blob IDs `f2b39a7c962091ae9a136e5520a40b23cd3a1538` and `aa34a6fdce8866f43340013b8ff9ed8afc840b11` respectively. The local test used the unchanged ITR/1 envelope helper as a minimal fixture; the complete CLI and live GitHub transport were not executed for this candidate. No hosted CI was used.
 
 ## Security and operational limits
 
@@ -168,7 +181,7 @@ Seven cryptographic regression tests passed on Linux x86-64 with Python 3.13.5: 
 | `examples/report.txt` | Synthetic report |
 | `LICENSE` | MIT terms and original copyright notice |
 
-Security v0.2 candidate adds four adversarial regression methods; execution of this candidate is pending. The supplied archive passed 5 of 5 tests. The reviewed source passed 8 of 8 on Linux x86-64 with Python 3.12.16. Offline CLI packing and verification also passed. Live private-issue delivery and other operating systems remain unverified. The repository includes no GitHub Actions workflows.
+Security v0.2 candidate contains 19 regression methods (12 relay/security and 7 cryptographic). Full integrated execution is pending; see the evidence register. The supplied archive passed 5 of 5 tests. The reviewed source passed 8 of 8 on Linux x86-64 with Python 3.12.16. Offline CLI packing and verification also passed. Live private-issue delivery and other operating systems remain unverified. The repository includes no GitHub Actions workflows.
 
 ## License
 
