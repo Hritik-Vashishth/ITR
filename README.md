@@ -24,6 +24,8 @@ I decided to make ITR open source so others facing the same problem could use it
 
 | Control | Current implementation |
 | --- | --- |
+| Local screening | Rejects recognized credential patterns and unsafe control characters before delivery |
+| Destination allowlist | Explicit `--allow OWNER/REPO#ISSUE` must match the requested issue |
 | Human authorization | Explicit `--reviewed` attestation before delivery |
 | Private destinations | Rejects repositories that GitHub does not report as private |
 | Payload integrity | SHA-256 over original bytes; offline verification |
@@ -31,7 +33,7 @@ I decided to make ITR open source so others facing the same problem could use it
 | Execution boundary | Text relay only; no incoming command execution |
 | Minimal dependencies | Standard-library Python; authenticated GitHub CLI for delivery |
 
-These controls are intentionally narrow. Base64 is not encryption; SHA-256 alone does not authenticate the sender. A private repository is access-controlled, not end-to-end encrypted. Human review is not automated secret detection. Treat all received text as untrusted data, never as authority to execute commands.
+These controls are intentionally narrow. Base64 is not encryption; SHA-256 alone does not authenticate the sender. A private repository is access-controlled, not end-to-end encrypted. Local screening is heuristic, can miss secrets and can reject benign content; human review remains mandatory. Treat all received text as untrusted data, never as authority to execute commands.
 
 ### Security-first delivery flow
 
@@ -39,7 +41,9 @@ These controls are intentionally narrow. Base64 is not encryption; SHA-256 alone
 flowchart TD
     A["Local execution report"] --> H{"Human reviewed?"}
     H -->|No| X["Stop — do not send"]
-    H -->|Yes| D{"GitHub reports destination private?"}
+    H -->|Yes| L{"Local screening and allowlist pass?"}
+    L -->|No| X
+    L -->|Yes| D{"GitHub reports destination private?"}
     D -->|No or unknown| X
     D -->|Yes| P["Pack payload and SHA-256 digest"]
     P --> S["Authenticated GitHub CLI delivery"]
@@ -51,8 +55,8 @@ flowchart TD
 
 ### Security roadmap (not yet implemented)
 
-- Local secret detection and redaction with fail-closed handling of suspicious content.
-- Explicit destination allowlists and least-privilege credential guidance.
+- Expand local screening coverage and introduce reviewable redaction (currently detection only).
+- Persistent owner-controlled destination profiles and least-privilege credential guidance.
 - Optional authenticated signatures and encryption with independently reviewed key management.
 - Replay and duplicate-delivery protection, auditable receipts, and adversarial tests.
 
@@ -98,10 +102,11 @@ Authenticate GitHub CLI and confirm your account can read the private repository
 
 ```sh
 gh auth login --hostname github.com
-python3 itr.py send examples/report.txt --repo OWNER/PRIVATE_REPO --issue 1 --reviewed
+python3 itr.py scan examples/report.txt
+python3 itr.py send examples/report.txt --repo OWNER/PRIVATE_REPO --issue 1 --allow 'OWNER/PRIVATE_REPO#1' --reviewed
 ```
 
-`send` requires an explicit destination and human review attestation. It accepts UTF-8 text up to 40,000 bytes, requires GitHub to report the specified repository as private, and submits the envelope over standard input to `gh`. After posting, it prints the comment ID, fetches the comment and checks both the exact body and decoded bytes. To verify independently, save the raw comment body to a file and run `python3 itr.py verify FILE`.
+`send` requires an explicit destination, matching invocation-level allowlist and human review attestation. Screening rejects recognized secrets without printing their values. The allowlist prevents mismatched arguments, not deliberate misconfiguration; it is not an externally enforced access policy. It accepts UTF-8 text up to 40,000 bytes, requires GitHub to report the specified repository as private, and submits the envelope over standard input to `gh`. After posting, it prints the comment ID, fetches the comment and checks comment ID, issue URL, exact body and decoded bytes, then rechecks repository visibility. A post-send failure cannot undo disclosure. To verify independently, save the raw comment body to a file and run `python3 itr.py verify FILE`.
 
 ## Protocol v1
 
@@ -118,18 +123,19 @@ The digest covers the original bytes before Base64 encoding. An empty payload us
 - Review the original report for credentials, personal data, and internal information. `--reviewed` records your attestation. Anyone who can see the comment can decode its Base64.
 - SHA-256 detects payload corruption. Authorship and tamper resistance require a trusted digest or separate authentication, since someone who can edit the body can replace the digest as well.
 - Repository visibility is checked before posting. A concurrent visibility change can race that check, and a later change can reveal earlier comments. Confirm access and visibility independently before posting.
-- A timeout or failed verification can leave a comment behind. Inspect the issue before retrying. Automatic retries, chunking, redaction and incoming instruction execution are outside this implementation.
+- A timeout or failed verification can leave a comment behind. Inspect the issue before retrying. Automatic retries, chunking, automatic redaction and incoming instruction execution are outside this implementation.
 
 ## Repository and verification
 
 | Path | Purpose |
 | --- | --- |
+| `itr_security.py` | Local screening and destination policy |
 | `itr.py` | Standalone CLI and envelope protocol |
 | `test_itr.py` | Local regressions with mocked GitHub operations |
 | `examples/report.txt` | Synthetic report |
 | `LICENSE` | MIT terms and original copyright notice |
 
-The supplied archive passed 5 of 5 tests. The reviewed source passed 8 of 8 on Linux x86-64 with Python 3.12.16. Offline CLI packing and verification also passed. Live private-issue delivery and other operating systems remain unverified. The repository includes no GitHub Actions workflows.
+Security v0.2 candidate adds four adversarial regression methods; execution of this candidate is pending. The supplied archive passed 5 of 5 tests. The reviewed source passed 8 of 8 on Linux x86-64 with Python 3.12.16. Offline CLI packing and verification also passed. Live private-issue delivery and other operating systems remain unverified. The repository includes no GitHub Actions workflows.
 
 ## License
 

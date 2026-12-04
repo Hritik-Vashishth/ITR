@@ -8,6 +8,7 @@ import pathlib
 import re
 import subprocess
 import sys
+from itr_security import screen, check_allowlist
 
 def gh(*args, payload=None):
     result = subprocess.run(
@@ -48,10 +49,12 @@ def destination(repo, issue):
         raise ValueError('destination must be the specified private repository')
     return f'repos/{repo}/issues/{issue}/comments'
 
-def send(repo, issue, data):
+def send(repo, issue, data, *, allowed=()):
     if len(data) > 40000:
         raise ValueError('report exceeds 40,000 bytes; split manually')
     data.decode('utf-8')
+    screen(data)
+    check_allowlist(repo, issue, allowed)
     endpoint = destination(repo, issue)
     body = envelope(data)
     try:
@@ -66,8 +69,12 @@ def send(repo, issue, data):
         raise ValueError('delivery unconfirmed; inspect the issue before retrying') from exc
     print('Posted comment ID:', cid, flush=True)
     remote = json.loads(gh('api','--hostname','github.com',f'repos/{repo}/issues/comments/{cid}'))
-    if remote['body'] != body or unpack(remote['body']) != data:
+    expected_issue = f'https://api.github.com/repos/{repo}/issues/{issue}'
+    if (remote.get('id') != cid or
+            str(remote.get('issue_url', '')).lower() != expected_issue.lower() or
+            remote.get('body') != body or unpack(remote['body']) != data):
         raise ValueError('remote readback mismatch')
+    destination(repo, issue)  # Detect a visibility change; cannot undo disclosure.
     print('VERIFIED SHA256:', digest(data))
 
 def main():
@@ -78,6 +85,9 @@ def main():
     delivery.add_argument('file', type=pathlib.Path)
     delivery.add_argument('--repo', required=True)
     delivery.add_argument('--issue', required=True, type=int)
+    delivery.add_argument('--allow', action='append', required=True, metavar='OWNER/REPO#ISSUE',
+                          help='explicit permitted destination; quote the value')
+    commands.add_parser('scan', help='screen UTF-8 report locally').add_argument('file', type=pathlib.Path)
     delivery.add_argument(
         '--reviewed', action='store_true', required=True,
         help='confirm the report contains no secrets or sensitive data',
@@ -94,7 +104,14 @@ def main():
         if args.action == 'send':
             with args.file.open('rb') as source:
                 data = source.read(40001)
-            send(args.repo, args.issue, data)
+            send(args.repo, args.issue, data, allowed=args.allow)
+        elif args.action == 'scan':
+            with args.file.open('rb') as source:
+                data = source.read(40001)
+            if len(data) > 40000:
+                raise ValueError('report exceeds 40,000 bytes')
+            screen(data)
+            print('SCREEN PASS: known patterns only; human review still required')
         elif args.action == 'pack':
             print(envelope(args.file.read_bytes()))
         else:
