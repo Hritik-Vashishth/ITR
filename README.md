@@ -1,0 +1,78 @@
+# ITR — Inspectable Text Relay
+
+ITR packages a local report in a small, inspectable text envelope. A human can verify it offline or explicitly deliver it to a private GitHub issue. Any authorized reader can retrieve the issue comment and verify its payload with the CLI or an independent implementation. ITR uses no AI model, AI API, hosted runner, or Python package dependencies.
+
+```mermaid
+flowchart TD
+    R["Local report"] --> P["Pack with Base64 and SHA-256"]
+    P --> V["Verify an offline copy"]
+    P --> H["Human reviews source"]
+    H --> G{"Explicit private repository?"}
+    G -->|Yes| C["Post issue comment"]
+    G -->|No| X["Reject delivery"]
+    C --> B["Read back and compare exact bytes"]
+```
+
+## Use cases
+
+- Give an authorized collaborator a byte-exact copy of a reviewed local regression report.
+- Hand a synthetic benchmark summary to an assistant that already has read access to the destination issue.
+- Exchange an envelope offline and detect accidental changes to its decoded payload.
+
+## Install and run locally
+
+Clone or download the repository. Run from its root with Python 3.10 or later. Install [GitHub CLI](https://cli.github.com/) only if you plan to use `send`.
+
+```sh
+git clone https://github.com/Hritik-Vashishth/ITR.git
+cd ITR
+python3 itr.py --help
+python3 itr.py pack examples/report.txt > report.itr
+python3 itr.py verify report.itr
+python3 -m unittest -v
+```
+
+`pack` reads bytes and emits the envelope to standard output. `verify` prints the verified digest and returns a nonzero status for malformed or corrupted envelopes. The report file stays unchanged.
+
+## Deliver a reviewed report
+
+Authenticate GitHub CLI and confirm your account can read the private repository and comment on the issue. Replace both placeholders below with the intended private destination.
+
+```sh
+gh auth login --hostname github.com
+python3 itr.py send examples/report.txt --repo OWNER/PRIVATE_REPO --issue 1 --reviewed
+```
+
+`send` requires an explicit destination and human review attestation. It accepts UTF-8 text up to 40,000 bytes, requires GitHub to report the specified repository as private, and submits the envelope over standard input to `gh`. After posting, it prints the comment ID, fetches the comment and checks both the exact body and decoded bytes. To verify independently, save the raw comment body to a file and run `python3 itr.py verify FILE`.
+
+## Protocol v1
+
+```text
+ITR/1
+SHA256: <64 lowercase hexadecimal characters>
+BASE64: <standard padded Base64 of the original bytes>
+```
+
+The digest covers the original bytes before Base64 encoding. An empty payload uses an empty value after the `BASE64: ` prefix. A producer uses LF between the three lines and no trailing newline in the posted body. The file verifier accepts LF or CRLF and an optional terminal line ending. Decode line three and recompute SHA-256 over the decoded bytes to check the digest.
+
+## Security and operational limits
+
+- Review the original report for credentials, personal data, and internal information. `--reviewed` records your attestation. Anyone who can see the comment can decode its Base64.
+- SHA-256 detects payload corruption. Authorship and tamper resistance require a trusted digest or separate authentication, since someone who can edit the body can replace the digest as well.
+- Repository visibility is checked before posting. A concurrent visibility change can race that check, and a later change can reveal earlier comments. Confirm access and visibility independently before posting.
+- A timeout or failed verification can leave a comment behind. Inspect the issue before retrying. Automatic retries, chunking, redaction and incoming instruction execution are outside this implementation.
+
+## Repository and verification
+
+| Path | Purpose |
+| --- | --- |
+| `itr.py` | Standalone CLI and envelope protocol |
+| `test_itr.py` | Local regressions with mocked GitHub operations |
+| `examples/report.txt` | Synthetic report |
+| `LICENSE` | MIT terms and original copyright notice |
+
+The supplied archive passed 5 of 5 tests. The reviewed source passed 8 of 8 on Linux x86-64 with Python 3.12.16. Offline CLI packing and verification also passed. Live private-issue delivery and other operating systems remain unverified. The repository includes no GitHub Actions workflows.
+
+## License
+
+[MIT](LICENSE).
