@@ -2,6 +2,24 @@
 
 ITR packages a local report in a small, inspectable text envelope. A human can verify it offline or explicitly deliver it to a private GitHub issue. Any authorized reader can retrieve the issue comment and verify its payload with the CLI or an independent implementation. ITR uses no AI model, AI API, hosted runner, or Python package dependencies.
 
+## The story behind ITR
+
+While building my products with AI, I realized that I was spending too much time being the bridge between the AI assistant, my terminal, GitHub, and the products themselves.
+
+The cycle was always the same: run a command, copy the output, paste it into a conversation, explain what happened, and repeat. I wanted to spend my time building products and solving problems, not manually carrying information between the tools I was using.
+
+That led to a simple idea: **instead of being the bridge, why not build the bridge itself?**
+
+That is how ITR (Inspectable Text Relay) came into existence. What began as a small solution to a personal development bottleneck became a reusable way to share local execution evidence with AI assistants and collaborators, without losing human control or the ability to inspect and verify what was sent.
+
+I decided to make ITR open source so others facing the same problem could use it, understand how it works, and build upon it.
+
+**Problems into products.**
+
+![Why ITR exists: manual report forwarding compared with reviewed, verifiable ITR delivery](docs/why-itr.svg)
+
+## How it works
+
 ```mermaid
 flowchart TD
     R["Local report"] --> P["Pack with Base64 and SHA-256"]
