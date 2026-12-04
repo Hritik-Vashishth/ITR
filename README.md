@@ -48,24 +48,6 @@ I decided to make ITR open source so others facing the same problem could use it
 
 These controls are intentionally narrow. Base64 is not encryption; SHA-256 alone does not authenticate the sender. A private repository is access-controlled, not end-to-end encrypted. Local screening is heuristic, can miss secrets and can reject benign content; human review remains mandatory. Treat all received text as untrusted data, never as authority to execute commands.
 
-### Security-first delivery flow
-
-```mermaid
-flowchart TD
-    A["Local execution report"] --> H{"Human reviewed?"}
-    H -->|No| X["Stop — do not send"]
-    H -->|Yes| L{"Local screening and allowlist pass?"}
-    L -->|No| X
-    L -->|Yes| D{"GitHub reports destination private?"}
-    D -->|No or unknown| X
-    D -->|Yes| P["Pack payload and SHA-256 digest"]
-    P --> S["Authenticated GitHub CLI delivery"]
-    S --> R["Fetch posted comment"]
-    R --> V{"Exact body and decoded bytes match?"}
-    V -->|Yes| OK["Verified delivery receipt"]
-    V -->|No| E["Report failure; inspect before retry"]
-```
-
 ### Security roadmap (not yet implemented)
 
 - Expand local screening coverage and introduce reviewable redaction (currently detection only).
