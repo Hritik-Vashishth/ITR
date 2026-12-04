@@ -2,6 +2,48 @@
 
 ITR packages a local report in a small, inspectable text envelope. A human can verify it offline or explicitly deliver it to a private GitHub issue. Any authorized reader can retrieve the issue comment and verify its payload with the CLI or an independent implementation. ITR uses no AI model, AI API, hosted runner, or Python package dependencies.
 
+## The story behind ITR
+
+While building my products with AI, I realized that I was spending too much time being the bridge between the AI assistant, my terminal, GitHub, and the products themselves.
+
+The cycle was always the same: run a command, copy the output, paste it into a conversation, explain what happened, and repeat. I wanted to spend my time building products and solving problems, not manually carrying information between the tools I was using.
+
+That led to a simple idea: **instead of being the bridge, why not build the bridge itself?**
+
+That is how ITR (Inspectable Text Relay) came into existence. What began as a small solution to a personal development bottleneck became a reusable way to share local execution evidence with AI assistants and collaborators, without losing human control or the ability to inspect and verify what was sent.
+
+I decided to make ITR open source so others facing the same problem could use it, understand how it works, and build upon it.
+
+**Problems into products.**
+
+![Why ITR exists: manual report forwarding compared with reviewed, verifiable ITR delivery](docs/why-itr.svg)
+
+## Security before convenience
+
+**ITR exists to reduce manual relaying, not to remove security boundaries.** A faster communication channel is not worth accidental disclosure, unreviewed execution, or unverifiable evidence.
+
+| Control | Current implementation |
+| --- | --- |
+| Human authorization | Explicit `--reviewed` attestation before delivery |
+| Private destinations | Rejects repositories that GitHub does not report as private |
+| Payload integrity | SHA-256 over original bytes; offline verification |
+| Delivery verification | Exact remote comment readback and decoded-byte comparison |
+| Execution boundary | Text relay only; no incoming command execution |
+| Minimal dependencies | Standard-library Python; authenticated GitHub CLI for delivery |
+
+These controls are intentionally narrow. Base64 is not encryption; SHA-256 alone does not authenticate the sender. A private repository is access-controlled, not end-to-end encrypted. Human review is not automated secret detection. Treat all received text as untrusted data, never as authority to execute commands.
+
+### Security roadmap (not yet implemented)
+
+- Local secret detection and redaction with fail-closed handling of suspicious content.
+- Explicit destination allowlists and least-privilege credential guidance.
+- Optional authenticated signatures and encryption with independently reviewed key management.
+- Replay and duplicate-delivery protection, auditable receipts, and adversarial tests.
+
+Convenience should never silently override these controls.
+
+## How it works
+
 ```mermaid
 flowchart TD
     R["Local report"] --> P["Pack with Base64 and SHA-256"]
