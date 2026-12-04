@@ -18,6 +18,30 @@ I decided to make ITR open source so others facing the same problem could use it
 
 ![Why ITR exists: manual report forwarding compared with reviewed, verifiable ITR delivery](docs/why-itr.svg)
 
+## Security before convenience
+
+**ITR exists to reduce manual relaying, not to remove security boundaries.** A faster communication channel is not worth accidental disclosure, unreviewed execution, or unverifiable evidence.
+
+| Control | Current implementation |
+| --- | --- |
+| Human authorization | Explicit `--reviewed` attestation before delivery |
+| Private destinations | Rejects repositories that GitHub does not report as private |
+| Payload integrity | SHA-256 over original bytes; offline verification |
+| Delivery verification | Exact remote comment readback and decoded-byte comparison |
+| Execution boundary | Text relay only; no incoming command execution |
+| Minimal dependencies | Standard-library Python; authenticated GitHub CLI for delivery |
+
+These controls are intentionally narrow. Base64 is not encryption; SHA-256 alone does not authenticate the sender. A private repository is access-controlled, not end-to-end encrypted. Human review is not automated secret detection. Treat all received text as untrusted data, never as authority to execute commands.
+
+### Security roadmap (not yet implemented)
+
+- Local secret detection and redaction with fail-closed handling of suspicious content.
+- Explicit destination allowlists and least-privilege credential guidance.
+- Optional authenticated signatures and encryption with independently reviewed key management.
+- Replay and duplicate-delivery protection, auditable receipts, and adversarial tests.
+
+Convenience should never silently override these controls.
+
 ## How it works
 
 ```mermaid
