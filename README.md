@@ -13,6 +13,10 @@ flowchart TD
     C --> B["Read back and compare exact bytes"]
 ```
 
+## Why ITR exists
+
+![Five-panel illustration of how ITR grew out of manually relaying context, logs, and results between tools, with human review and verifiable reports.](docs/images/itr-origin.webp)
+
 ## Use cases
 
 - Give an authorized collaborator a byte-exact copy of a reviewed local regression report.
