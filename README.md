@@ -57,7 +57,7 @@ flowchart TD
 
 - Expand local screening coverage and introduce reviewable redaction (currently detection only).
 - Persistent owner-controlled destination profiles and least-privilege credential guidance.
-- Optional authenticated signatures and encryption with independently reviewed key management.
+- Asymmetric signatures and authenticated encryption with independently reviewed key management. Optional shared-key HMAC is implemented below.
 - Replay and duplicate-delivery protection, auditable receipts, and adversarial tests.
 
 Convenience should never silently override these controls.
@@ -118,6 +118,37 @@ BASE64: <standard padded Base64 of the original bytes>
 
 The digest covers the original bytes before Base64 encoding. An empty payload uses an empty value after the `BASE64: ` prefix. A producer uses LF between the three lines and no trailing newline in the posted body. The file verifier accepts LF or CRLF and an optional terminal line ending. Decode line three and recompute SHA-256 over the decoded bytes to check the digest.
 
+## Optional authenticated protocol (ITR/2)
+
+ITR/2 adds HMAC-SHA256 message authentication to the original SHA-256 payload checksum. Authentication is opt-in: ITR/1 remains supported for ordinary checksums; when a key is explicitly requested, unsigned envelopes are rejected. The shared secret is never included in the envelope.
+
+On a supported POSIX system (Linux/macOS), generate a fresh 32-byte random key outside the repository, in a trusted owner-only directory. Never commit or relay the key. Provision the same key to authorized recipients over a separate trusted channel.
+
+```sh
+mkdir -m 700 "$HOME/.itr-keys"
+python3 itr.py keygen "$HOME/.itr-keys/relay.key"
+python3 itr.py pack examples/report.txt --key-file "$HOME/.itr-keys/relay.key" > report.itr
+python3 itr.py verify report.itr --key-file "$HOME/.itr-keys/relay.key"
+python3 itr.py send examples/report.txt --repo OWNER/PRIVATE_REPO --issue 1 --allow 'OWNER/PRIVATE_REPO#1' --reviewed --key-file "$HOME/.itr-keys/relay.key"
+```
+
+The ITR/2 envelope consists of the following four LF-separated ASCII lines, with no trailing newline in the posted body:
+
+```text
+ITR/2
+SHA256: <64 lowercase hex characters>
+BASE64: <standard padded Base64>
+HMAC-SHA256: <64 lowercase hex characters>
+```
+
+The tag is HMAC-SHA256 keyed by the 32-byte secret over the ASCII bytes of the domain prefix `ITR authentication v2`, a single NUL byte, then the first three envelope lines joined with LF. Verification uses constant-time tag comparison, followed by payload decoding and checksum verification. Key files are created exclusively with owner-only permissions, and the loader rejects symlinks, nonregular files, wrong owners, group/other permission bits and incorrect lengths.
+
+**Limits:** HMAC authenticates possession of a shared key, not a unique person; any key holder can forge a message. It does not encrypt the payload, authenticate its intended destination, or prevent replay. Do not share the key with an untrusted assistant or store it in GitHub. An authorized assistant without the key can inspect the payload and verify its ordinary checksum separately, but cannot authenticate it. Key distribution, rotation, revocation, persistent destination policies, and authenticated encryption remain outside this candidate. Windows key-file support is not qualified.
+
+### Cryptography test evidence
+
+Seven cryptographic regression tests passed on Linux x86-64 with Python 3.13.5: roundtrip, wrong key, recomputed-checksum forgery, unsigned downgrade, tag mutation, short key and key-file protections (including overwrite, permissive mode and symlink rejection). The tested crypto module and test file matched GitHub blob IDs `f2b39a7c962091ae9a136e5520a40b23cd3a1538` and `aa34a6fdce8866f43340013b8ff9ed8afc840b11` respectively. The local test used the unchanged ITR/1 envelope helper as a minimal fixture; the complete CLI and live GitHub transport were not executed for this candidate. No hosted CI was used.
+
 ## Security and operational limits
 
 - Review the original report for credentials, personal data, and internal information. `--reviewed` records your attestation. Anyone who can see the comment can decode its Base64.
@@ -129,6 +160,8 @@ The digest covers the original bytes before Base64 encoding. An empty payload us
 
 | Path | Purpose |
 | --- | --- |
+| `itr_crypto.py` | Optional HMAC-SHA256 and POSIX key handling |
+| `test_crypto.py` | Cryptographic regression tests |
 | `itr_security.py` | Local screening and destination policy |
 | `itr.py` | Standalone CLI and envelope protocol |
 | `test_itr.py` | Local regressions with mocked GitHub operations |
