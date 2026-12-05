@@ -8,6 +8,7 @@ import pathlib
 import re
 import subprocess
 import sys
+import itr_v2
 
 def gh(*args, payload=None):
     result = subprocess.run(
@@ -49,8 +50,11 @@ def destination(repo, issue):
     return f'repos/{repo}/issues/{issue}/comments'
 
 def send(repo, issue, data):
+    if not data:
+        raise ValueError('empty report; capture output before sending')
     if len(data) > 40000:
-        raise ValueError('report exceeds 40,000 bytes; split manually')
+        import io
+        return itr_v2.send_stream(repo, issue, io.BytesIO(data))
     data.decode('utf-8')
     endpoint = destination(repo, issue)
     body = envelope(data)
@@ -89,12 +93,29 @@ def main():
         'file', type=pathlib.Path,
     )
 
+    run = commands.add_parser('run', help='capture command output and exit status locally')
+    run.add_argument('--directory', default='~/.itr')
+    run.add_argument('command', nargs=argparse.REMAINDER)
+    last = commands.add_parser('last', help='show the latest completed capture path')
+    last.add_argument('--directory', default='~/.itr')
+    receive = commands.add_parser('fetch', help='retrieve and verify a receipt or v1 comment')
+    receive.add_argument('--repo', required=True)
+    receive.add_argument('--issue', type=int, required=True)
+    receive.add_argument('--comment', type=int, required=True)
     args = parser.parse_args()
     try:
         if args.action == 'send':
             with args.file.open('rb') as source:
-                data = source.read(40001)
-            send(args.repo, args.issue, data)
+                itr_v2.send_stream(args.repo, args.issue, source)
+        elif args.action == 'run':
+            command = args.command
+            if command and command[0] == '--':
+                command = command[1:]
+            return itr_v2.capture(command, args.directory)
+        elif args.action == 'last':
+            print(itr_v2.last_path(args.directory))
+        elif args.action == 'fetch':
+            itr_v2.retrieve(args.repo, args.issue, args.comment, sys.stdout.buffer)
         elif args.action == 'pack':
             print(envelope(args.file.read_bytes()))
         else:
