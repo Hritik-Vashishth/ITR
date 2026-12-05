@@ -57,11 +57,16 @@ def exclusive_lock(path):
     flags = os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0)
     fd = os.open(path, flags, 0o600)
     with os.fdopen(fd, "r+b") as lock:
-        private_path(path, directory=False)
         if os.name == "posix":
+            meta = os.fstat(lock.fileno())
+            if not stat.S_ISREG(meta.st_mode) or meta.st_uid != os.getuid():
+                raise ValueError("lock must be an owner-owned regular file")
+            # Older versions created empty lock files with the default umask.
+            os.fchmod(lock.fileno(), 0o600)
             import fcntl
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         elif os.name == "nt":
+            private_path(path, directory=False)
             import msvcrt
             lock.seek(0)
             try:
