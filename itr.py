@@ -54,6 +54,13 @@ def send(repo, issue, data):
     return itr_v2.send_stream(repo, issue, io.BytesIO(data))
 
 def main():
+    if len(sys.argv)>1 and sys.argv[1]=='watch':
+        try:
+            import itr_watch
+            return itr_watch.main(sys.argv[2:])
+        except (OSError,ValueError,KeyError,TypeError,subprocess.SubprocessError) as exc:
+            print('ITR watch failed:', exc, file=sys.stderr)
+            return 1
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest='action', required=True)
 
