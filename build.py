@@ -4,7 +4,7 @@ import argparse
 from pathlib import Path
 import zipfile
 
-MODULES = ("itr", "itr_v2", "itr_recovery", "itr_security", "itr_claim", "itr_adapters", "itr_platform")
+MODULES = ("itr", "itr_v2", "itr_recovery", "itr_security", "itr_claim", "itr_adapters", "itr_platform", "itr_watch")
 
 def build(target):
     root = Path(__file__).resolve().parent
