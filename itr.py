@@ -67,6 +67,13 @@ def main():
         '--reviewed', action='store_true', required=True,
         help='confirm the report contains no secrets or sensitive data',
     )
+    recovery = commands.add_parser('recover', help='journaled private delivery')
+    recovery.add_argument('file', type=pathlib.Path)
+    recovery.add_argument('--repo', required=True)
+    recovery.add_argument('--issue', required=True, type=int)
+    recovery.add_argument('--directory', default='~/.itr/recovery')
+    recovery.add_argument('--reviewed', action='store_true', required=True)
+    recovery.add_argument('--resume', action='store_true')
     commands.add_parser('pack', help='write an envelope to stdout').add_argument(
         'file', type=pathlib.Path,
     )
@@ -93,6 +100,9 @@ def main():
             path = itr_v2.last_path(args.directory) if args.last else args.file
             with path.open('rb') as source:
                 itr_v2.send_stream(args.repo, args.issue, source)
+        elif args.action == 'recover':
+            import itr_recovery
+            itr_recovery.deliver(args.repo, args.issue, args.file, args.directory, args.resume)
         elif args.action == 'run':
             command = args.command
             if command and command[0] == '--':
