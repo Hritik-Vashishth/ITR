@@ -119,7 +119,8 @@ def retrieve(repo, issue, cid, output, *, receipt_check=None):
             raise ValueError("receipt transfer identity mismatch")
     # Reverse chain permits bounded comment sizes without a growing ID manifest.
     # Use disk-backed temporary storage and publish nothing until fully verified.
-    with tempfile.TemporaryFile() as tmp:
+    staging = private_directory('~/.itr/recovery') if os.name == 'nt' else None
+    with tempfile.TemporaryFile(dir=staging) as tmp:
         for index in range(count, 0, -1):
             part = decode(read(repo, issue, previous), "PART")
             if part.get("transfer") != transfer:
