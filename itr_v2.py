@@ -7,6 +7,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import zlib
 
 CHUNK = 24000
 
@@ -66,6 +67,10 @@ def send_stream(repo, issue, stream):
         full.update(data)
         fields = {"index": count, "previous": previous,
             "sha256": sha(data), "base64": base64.b64encode(data).decode("ascii")}
+        compressed = zlib.compress(data, 6)
+        if len(compressed) < len(data):
+            fields["codec"] = "zlib"
+            fields["base64"] = base64.b64encode(compressed).decode("ascii")
         # Optional readable copy for consumers that cannot run a decoder.
         # Base64 is always authoritative; omit the copy if it would exceed the budget.
         fields["text_preview"] = data.decode("utf-8", errors="replace")
@@ -105,6 +110,17 @@ def retrieve(repo, issue, cid, output):
                 raise ValueError("part order mismatch")
             data = base64.b64decode(part["base64"], validate=True)
             expected = total - (count - 1) * CHUNK if index == count else CHUNK
+            codec = part.get("codec", "raw")
+            if codec == "zlib":
+                decoder = zlib.decompressobj()
+                try:
+                    data = decoder.decompress(data, expected + 1)
+                except zlib.error as exc:
+                    raise ValueError("invalid compressed part") from exc
+                if not decoder.eof or decoder.unused_data or decoder.unconsumed_tail:
+                    raise ValueError("invalid compressed part")
+            elif codec != "raw":
+                raise ValueError("unsupported codec")
             if len(data) != expected or sha(data) != part["sha256"]:
                 raise ValueError("part integrity mismatch")
             tmp.seek((index - 1) * CHUNK)
