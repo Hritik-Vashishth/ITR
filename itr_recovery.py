@@ -2,7 +2,7 @@
 import hashlib
 import json
 import os
-import fcntl
+from itr_platform import exclusive_lock, sync_directory, private_path
 import tempfile
 from pathlib import Path
 import itr_v2 as v2
@@ -15,11 +15,7 @@ def save(path, state):
             f.flush()
             os.fsync(f.fileno())
         os.replace(name, path)
-        fd = os.open(path.parent, os.O_RDONLY)
-        try:
-            os.fsync(fd)
-        finally:
-            os.close(fd)
+        sync_directory(path.parent)
     finally:
         if os.path.exists(name):
             os.unlink(name)
@@ -67,9 +63,12 @@ def deliver(repo, issue, source, directory, resume=False, *, screen=False, remot
 
 def deliver_snapshot(repo, issue, snapshot, directory, identity, resume, remote_claim=False):
     path = directory / (identity + ".json")
-    with (directory / (identity + ".lock")).open("a") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        state = json.loads(path.read_text()) if path.exists() else {"ids": [], "pending": None}
+    with exclusive_lock(directory / (identity + ".lock")):
+        if path.is_symlink() or path.exists():
+            private_path(path, directory=False)
+            state = json.loads(path.read_text())
+        else:
+            state = {"ids": [], "pending": None}
         if state.get("identity", identity) != identity:
             raise ValueError("journal identity mismatch")
         state["identity"] = identity
