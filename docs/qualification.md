@@ -29,3 +29,12 @@ The 65 MiB test qualifies a local streaming snapshot, not remote throughput. Cro
 Pinned candidate 6f5f2bec0b2045abd02b12ba63f431129018c735: owner Mac report records 46/46 tests passing in 1.293 seconds, exit status 0, no skips reported. The suite includes portable archive execution, exact stdout bytes, latest capture source, mocked verified GitHub source and rejection of failed reconstruction, trusted adapter registration, local platform locking and private directory ownership checks. The earlier 36-test native baseline, four independently verified historical receipts and two live recovery experiments remain preserved.
 
 The 6,130-byte qualification receipt reports SHA-256 0b5fa4cdc4c6fd572a6e17017530cc52bf2d9222576cc9d9bde564b162d606b8. The assistant retrieved its metadata and readable preview; this is owner-reported native execution, not an independently decoded receipt by the assistant. No new live remote recovery or cross-host result is inferred. Linux and Windows native execution, live independent-host coordination, and deployment in individual products remain pending. No source changes are made by this evidence update.
+
+
+## Linux native qualification
+
+Candidate 6f5f2bec0b2045abd02b12ba63f431129018c735: 46/46 tests passed in 6.700 seconds, no skips, Linux x86_64, Python 3.13.5, executed in the assistant's Linux sandbox as unprivileged uid 65534. All 25 source archive file Git blob hashes matched the GitHub tree at the pinned revision. Source ZIP SHA-256: 2e3a7d3e9f69193ab50ea68a0894e8eb4b7d172b4a083b56ded8002e6b7a2fc6.
+
+Portable archive built and exercised with real local file and stdout destinations; both byte comparisons passed. Archive SHA-256: 349358269e8d33751fd207ccb7cf94cbdbfa03d0d0bb01057f9b8ce8354e7fce. Qualification log SHA-256: 0ffa9a7076f8f3b1c5521ac08fb228c5f9b6e11a0cd4222474b3ff16d3f45723.
+
+No source changes, external package installation, hosted CI or live GitHub writes were needed for Linux execution. Remote test fixtures remain mocked. macOS and Linux regression qualification are now complete for this pinned revision. Windows native qualification, real cross-host coordination and individual product deployment remain separate gates.
