@@ -190,3 +190,27 @@ class UniversalTests(unittest.TestCase):
                 v.retrieve("a/b", 1, 9, out, receipt_check=check)
             self.assertEqual(read.call_count, 1)
         self.assertEqual(out.getvalue(), b"")
+
+    def test_private_directory_rejects_non_directory(self):
+        p = self.root / "file"
+        p.write_bytes(b"x")
+        p.chmod(0o600)
+        with self.assertRaises((ValueError, OSError)):
+            v.private_directory(p)
+
+    def test_private_directory_rejects_symlink(self):
+        p = self.root / "actual"
+        p.mkdir(mode=0o700)
+        link = self.root / "link"
+        link.symlink_to(p, target_is_directory=True)
+        with self.assertRaises(ValueError):
+            v.private_directory(link)
+
+    def test_private_directory_rejects_other_owner(self):
+        from types import SimpleNamespace
+        import stat
+        p = self.root / "actual"
+        p.mkdir(mode=0o700)
+        with patch.object(Path, "lstat", return_value=SimpleNamespace(st_mode=stat.S_IFDIR | 0o700, st_uid=os.getuid()+1)):
+            with self.assertRaises(ValueError):
+                v.private_directory(p)
