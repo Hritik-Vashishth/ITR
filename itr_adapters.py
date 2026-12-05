@@ -19,6 +19,9 @@ def stdin_source(value, stdin):
 
 def local_destination(value, path, digest, options):
     target = Path(value).expanduser()
+    if os.name == 'nt':
+        from itr_platform import private_path
+        private_path(target.parent, directory=True)
     # Create atomically without silently overwriting any existing destination.
     fd, name = tempfile.mkstemp(dir=target.parent)
     try:
@@ -72,7 +75,11 @@ def stdout_destination(value, path, digest, options):
     output.flush()
     print("VERIFIED SHA256:", digest, file=sys.stderr)
 
-SOURCES = {"file": file_source, "stdin": stdin_source, "github": github_source}
+def last_source(value, stdin):
+    from itr_v2 import last_path
+    return last_path(value or "~/.itr").open("rb")
+
+SOURCES = {"file": file_source, "stdin": stdin_source, "github": github_source, "last": last_source}
 DESTINATIONS = {"file": local_destination, "github": github_destination, "stdout": stdout_destination}
 
 def register_adapter(registry, scheme, adapter):
