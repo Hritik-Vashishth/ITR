@@ -159,9 +159,8 @@ def retrieve(repo, issue, cid, output, *, receipt_check=None):
 def private_directory(directory):
     directory = Path(directory).expanduser()
     directory.mkdir(mode=0o700, parents=True, exist_ok=True)
-    meta = directory.lstat()
-    if not stat.S_ISDIR(meta.st_mode) or meta.st_uid != os.getuid() or meta.st_mode & 0o077:
-        raise ValueError("capture directory must be an owner-only directory (chmod 700)")
+    from itr_platform import private_path
+    private_path(directory, directory=True)
     return directory
 
 def remember(directory, path):
