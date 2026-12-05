@@ -126,3 +126,7 @@ The tag is detached HMAC-SHA256 and binds the complete receipt, repo, issue and 
 Use --remote-claim with relay or recover only in an explicitly private, designated repository where Actions are verified disabled and the caller has permission to create Git refs. The mechanism reserves refs/heads/itr-claims/TRANSFER_ID using atomic creation and a unique owner commit. It creates a persistent branch reference and does not modify main. There is no automatic release, force update or takeover; preserve the owning journal. Existing remote refs can prevent a new host from sending. All participating hosts must opt in and use independent journals. Uncoordinated clients, administrators, ref deletion and permission changes are outside the guarantee.
 
 See [architecture diagrams](docs/architecture.md), [qualification evidence](docs/qualification.md) and [release gates](docs/release-gates.md). v0.3 is a candidate, not a qualified release.
+
+### Deployment and qualification
+
+See [pinned application integration and native qualification](docs/deployment.md). The earlier Mac candidate passed 36 regression tests, four independently verified historical receipts, and two live interruption recovery experiments. The final security-hardening candidate adds capture directory ownership checks and three tests, plus an opt-in live contention harness. Linux and distinct-host qualification remain pending. Do not treat a development branch as a published qualified release.
