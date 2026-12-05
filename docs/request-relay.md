@@ -1,4 +1,4 @@
-# Request Relay (v0.4 development candidate)
+# Request Relay (v0.4 release candidate)
 
 The opt-in macOS LaunchAgent responds to one exact request posted by the locally authenticated GitHub account on an explicitly configured private issue. It uses ITR/2 verified transport and private local recovery journals. It does not access the clipboard, global terminal history, arbitrary files or remote commands. The capture is a UTF-8-rendered bounded tail of a command explicitly started locally with `itr watch capture -- COMMAND ARGS`. The last capture remains available after completion. Input is disabled for the child; use only noninteractive, sanitized research commands.
 
@@ -13,4 +13,4 @@ snapshot
 
 The verified receipt contains a request-specific snapshot header. Unconfirmed delivery is never automatically retried. The latest fresh request supersedes older requests in the same poll. To stop and remove the LaunchAgent, run `python3 itr.py watch uninstall`. `watch status` shows the local configuration and durable delivery cursor. Captured data and recovery evidence remain local until removed separately.
 
-This service requires the Mac to be awake, network access and authenticated GitHub CLI. It cannot retroactively recover pre-install terminal output. It will not start new remote jobs. The bounded tail and heuristic secret screening are not comprehensive DLP; do not capture commands handling private customer data or secrets. No remote command fields, arbitrary file paths or public destinations are accepted. macOS live installation and end-to-end delivery require owner qualification; this branch is not a qualified Homebrew release.
+This service requires the Mac to be awake, network access and authenticated GitHub CLI. It cannot retroactively recover pre-install terminal output. It will not start new remote jobs. The bounded tail and heuristic secret screening are not comprehensive DLP; do not capture commands handling private customer data or secrets. No remote command fields, arbitrary file paths or public destinations are accepted. Two live source-installed Mac request-response cycles have been observed and independently digest-checked. The Homebrew-installed LaunchAgent, reboot and upgrade lifecycle are not yet qualified. See [release qualification](release-v0.4.0-rc1.md).
