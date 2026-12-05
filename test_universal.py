@@ -1,0 +1,145 @@
+import hashlib
+import io
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+import itr_adapters as a
+import itr_claim as c
+import itr_recovery as r
+import itr_security as s
+import itr_v2 as v
+
+class UniversalTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        self.journal = self.root / "journal"
+
+    def relay(self, data, **kw):
+        return a.relay("stdin:", "file:" + str(self.root / "out"),
+                       io.BytesIO(data), directory=self.journal, **kw)
+
+    def test_stdin_binary_exact(self):
+        data = bytes(range(256)) * 300
+        self.relay(data)
+        self.assertEqual((self.root / "out").read_bytes(), data)
+
+    def test_no_overwrite(self):
+        self.relay(b"first")
+        with self.assertRaises(FileExistsError):
+            self.relay(b"second")
+        self.assertEqual((self.root / "out").read_bytes(), b"first")
+
+    def test_digest_mismatch(self):
+        with self.assertRaises(ValueError):
+            self.relay(b"data", expected_sha256="0" * 64)
+        self.assertFalse((self.root / "out").exists())
+
+    def test_boundary_screening(self):
+        data = b"x" * 23995 + b"ghp_" + b"a" * 36
+        self.assertIn("github_token", s.screen(io.BytesIO(data)))
+        with self.assertRaises(ValueError):
+            self.relay(data)
+        self.assertFalse((self.root / "out").exists())
+
+    def test_unknown_scheme(self):
+        with self.assertRaises(ValueError):
+            a.resolve("exec:unsafe", a.SOURCES)
+
+    def test_remote_requires_review(self):
+        with self.assertRaises(ValueError):
+            a.relay("stdin:", "github:a/b#1", io.BytesIO(b"data"), directory=self.journal)
+
+    def test_remote_adapter_parameters(self):
+        with patch.object(r, "deliver", return_value=5) as deliver:
+            a.relay("stdin:", "github:a/b#1", io.BytesIO(b"data"),
+                    directory=self.journal, reviewed=True, remote_claim=True)
+        self.assertEqual(deliver.call_args.args[:2], ("a/b", 1))
+        self.assertTrue(deliver.call_args.kwargs["screen"])
+        self.assertTrue(deliver.call_args.kwargs["remote_claim"])
+        self.assertEqual(deliver.call_args.kwargs["expected_sha256"], hashlib.sha256(b"data").hexdigest())
+
+    def test_authentication_binding(self):
+        receipt = {"sha256": "a" * 64, "parts": 1, "bytes": 3, "last": 8}
+        key = b"k" * 32
+        tag = s.authenticate("a/b", 1, 9, receipt, key)
+        self.assertTrue(s.verify("A/B", 1, 9, receipt, key, tag))
+        for repo, issue, cid, body, secret in [
+            ("a/c", 1, 9, receipt, key), ("a/b", 2, 9, receipt, key),
+            ("a/b", 1, 10, receipt, key), ("a/b", 1, 9, dict(receipt, bytes=4), key),
+            ("a/b", 1, 9, receipt, b"z" * 32)]:
+            with self.assertRaises(ValueError):
+                s.verify(repo, issue, cid, body, secret, tag)
+
+    def test_key_permissions(self):
+        p = self.root / "key"
+        p.write_bytes(b"k" * 32)
+        p.chmod(0o600)
+        self.assertEqual(s.read_key(p), b"k" * 32)
+        p.chmod(0o644)
+        with self.assertRaises(ValueError):
+            s.read_key(p)
+
+    def test_key_symlink(self):
+        p = self.root / "key"
+        p.write_bytes(b"k" * 32)
+        p.chmod(0o600)
+        link = self.root / "link"
+        link.symlink_to(p)
+        with self.assertRaises(OSError):
+            s.read_key(link)
+
+    def test_streaming_over_old_limit(self):
+        p = self.root / "large"
+        with p.open("wb") as f:
+            f.truncate(65 * 1024 * 1024)
+        def inspect(repo, issue, snapshot, directory, identity, resume, remote_claim):
+            total = 0
+            while chunk := snapshot.read(v.CHUNK):
+                total += len(chunk)
+            self.assertEqual(total, 65 * 1024 * 1024)
+            return 42
+        with patch("itr.destination"), patch.object(r, "deliver_snapshot", side_effect=inspect):
+            self.assertEqual(r.deliver("a/b", 1, p, self.journal), 42)
+
+    def test_claim_contention(self):
+        refs = {}
+        def api(endpoint, payload=None):
+            if payload is not None:
+                ref = payload["ref"]
+                if ref in refs:
+                    raise ValueError("exists")
+                refs[ref] = payload["sha"]
+                return {}
+            ref = "refs/" + endpoint.split("/ref/", 1)[1]
+            return {"ref": ref, "object": {"sha": refs[ref]}}
+        with patch.object(c, "api", side_effect=api):
+            self.assertTrue(c.ensure("a/b", "a"*64, "b"*40))
+            with self.assertRaises(ValueError):
+                c.ensure("a/b", "a"*64, "c"*40)
+            self.assertTrue(c.ensure("a/b", "a"*64, "b"*40, True))
+
+    def test_claim_lost_response(self):
+        ref = "refs/heads/itr-claims/" + "a"*64
+        def api(endpoint, payload=None):
+            if payload is not None:
+                raise subprocess.TimeoutExpired("gh", 30)
+            return {"ref": ref, "object": {"sha": "b"*40}}
+        with patch.object(c, "api", side_effect=api):
+            self.assertTrue(c.ensure("a/b", "a"*64, "b"*40))
+
+    def test_cli_local(self):
+        src = self.root / "in"
+        src.write_bytes(b"hello")
+        out = self.root / "out"
+        result = subprocess.run([sys.executable, "itr.py", "relay",
+            "--source", "file:" + str(src), "--destination", "file:" + str(out),
+            "--directory", str(self.journal)], capture_output=True, check=True)
+        self.assertEqual(out.read_bytes(), b"hello")
+        self.assertIn(b"VERIFIED SHA256", result.stdout)
