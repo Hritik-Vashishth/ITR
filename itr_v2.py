@@ -122,13 +122,40 @@ def retrieve(repo, issue, cid, output):
         while data := tmp.read(CHUNK):
             output.write(data)
 
-def capture(command, directory):
-    if not command:
-        raise ValueError("command required after --")
+def private_directory(directory):
     directory = Path(directory).expanduser()
     directory.mkdir(mode=0o700, parents=True, exist_ok=True)
     if directory.is_symlink() or directory.stat().st_mode & 0o077:
         raise ValueError("capture directory must be private (chmod 700)")
+    return directory
+
+def remember(directory, path):
+    fd, marker = tempfile.mkstemp(prefix=".last-", dir=directory)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        f.write(path.name)
+    os.replace(marker, directory / "last")
+
+def ingest(stream, directory):
+    """Save an explicitly exported transcript or other input, byte for byte."""
+    directory = private_directory(directory)
+    fd, name = tempfile.mkstemp(prefix="run-", suffix=".log", dir=directory)
+    path = Path(name)
+    total = 0
+    with os.fdopen(fd, "wb") as log:
+        while data := stream.read(CHUNK):
+            log.write(data)
+            total += len(data)
+    if not total:
+        path.unlink()
+        raise ValueError("empty input; no capture recorded")
+    remember(directory, path)
+    print("ITR log:", path, file=sys.stderr, flush=True)
+    return path
+
+def capture(command, directory):
+    if not command:
+        raise ValueError("command required after --")
+    directory = private_directory(directory)
     # Unique files avoid overwriting other sessions.
     fd, name = tempfile.mkstemp(prefix="run-", suffix=".log", dir=directory)
     path = Path(name)
@@ -147,14 +174,11 @@ def capture(command, directory):
             code = 127
             log.write(("\nITR launch error: " + str(exc) + "\n").encode("utf-8"))
         log.write(("\nITR exit status: " + str(code) + "\n").encode("ascii"))
-    fd, marker = tempfile.mkstemp(prefix=".last-", dir=directory)
-    with os.fdopen(fd, "w", encoding="utf-8") as f:
-        f.write(path.name)
-    os.replace(marker, directory / "last")
+    remember(directory, path)
     return code if code >= 0 else 128 - code
 
 def last_path(directory):
-    directory = Path(directory).expanduser()
+    directory = private_directory(directory)
     name = (directory / "last").read_text(encoding="utf-8")
     if Path(name).name != name or not name.startswith("run-") or not name.endswith(".log"):
         raise ValueError("invalid last capture pointer")
