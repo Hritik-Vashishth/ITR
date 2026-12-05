@@ -53,7 +53,9 @@ def read(repo, issue, cid):
         raise ValueError("comment belongs to another issue")
     return result["body"]
 
-def send_stream(repo, issue, stream):
+def send_stream(repo, issue, stream, emit=None, transfer=None):
+    if emit is None:
+        emit = lambda body, index: post(repo, issue, body)
     # Each part is independently checked. Only the final receipt marks completion.
     full = hashlib.sha256()
     previous = None
@@ -67,6 +69,8 @@ def send_stream(repo, issue, stream):
         full.update(data)
         fields = {"index": count, "previous": previous,
             "sha256": sha(data), "base64": base64.b64encode(data).decode("ascii")}
+        if transfer is not None:
+            fields["transfer"] = transfer
         compressed = zlib.compress(data, 6)
         if len(compressed) < len(data):
             fields["codec"] = "zlib"
@@ -78,12 +82,14 @@ def send_stream(repo, issue, stream):
         if len(body) > 60000:
             del fields["text_preview"]
             body = encode("PART", fields)
-        previous = post(repo, issue, body)
+        previous = emit(body, count - 1)
     if not count:
         raise ValueError("empty report; capture output before sending")
-    receipt = encode("RECEIPT", {"parts": count, "bytes": total,
-        "sha256": full.hexdigest(), "last": previous})
-    cid = post(repo, issue, receipt)
+    fields = {"parts": count, "bytes": total, "sha256": full.hexdigest(), "last": previous}
+    if transfer is not None:
+        fields["transfer"] = transfer
+    receipt = encode("RECEIPT", fields)
+    cid = emit(receipt, count)
     print("Receipt:", f"https://github.com/{repo}/issues/{issue}#issuecomment-{cid}")
     print("VERIFIED SHA256:", full.hexdigest())
     return cid
