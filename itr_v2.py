@@ -107,11 +107,18 @@ def retrieve(repo, issue, cid, output):
         raise ValueError("invalid receipt")
     if not (count - 1) * CHUNK < total <= count * CHUNK:
         raise ValueError("invalid receipt length")
+    transfer = receipt.get("transfer")
+    if transfer is not None:
+        expected_transfer = sha(json.dumps([repo.lower(), issue, receipt["sha256"]]).encode())
+        if transfer != expected_transfer:
+            raise ValueError("receipt transfer identity mismatch")
     # Reverse chain permits bounded comment sizes without a growing ID manifest.
     # Use disk-backed temporary storage and publish nothing until fully verified.
     with tempfile.TemporaryFile() as tmp:
         for index in range(count, 0, -1):
             part = decode(read(repo, issue, previous), "PART")
+            if part.get("transfer") != transfer:
+                raise ValueError("part transfer identity mismatch")
             if type(part["index"]) is not int or part["index"] != index:
                 raise ValueError("part order mismatch")
             data = base64.b64decode(part["base64"], validate=True)
