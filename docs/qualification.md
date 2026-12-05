@@ -22,3 +22,10 @@ Pinned candidate dd8a3982491e11ae2b0a5718ad41370d322c8964: owner Mac report reco
 Two live synthetic experiments passed: real accepted payload part followed by injected exception before checkpoint, and real accepted final receipt followed by injected exception before checkpoint. Both reused accepted comment IDs, reconstructed exact bytes, and reused completed receipts. Digests respectively b4c6981556424c68d37cdac9618acf1245148b33929650c32402108803c5deb5 and 51d7a6709536e2b2ae833c7ed4dd9c7bd52e92d87cfe491f61fca6cdf7ddddef.
 
 The 65 MiB test qualifies a local streaming snapshot, not remote throughput. Cross-host reservation tests used mocks. Live independent-host coordination, Linux execution, power-loss durability and product adapter deployment remain unqualified. The qualification report was retrieved by the assistant; native results are owner-executed, not assistant-executed. No source changes are made by this evidence update.
+
+
+## Portable Universal native qualification
+
+Pinned candidate 6f5f2bec0b2045abd02b12ba63f431129018c735: owner Mac report records 46/46 tests passing in 1.293 seconds, exit status 0, no skips reported. The suite includes portable archive execution, exact stdout bytes, latest capture source, mocked verified GitHub source and rejection of failed reconstruction, trusted adapter registration, local platform locking and private directory ownership checks. The earlier 36-test native baseline, four independently verified historical receipts and two live recovery experiments remain preserved.
+
+The 6,130-byte qualification receipt reports SHA-256 0b5fa4cdc4c6fd572a6e17017530cc52bf2d9222576cc9d9bde564b162d606b8. The assistant retrieved its metadata and readable preview; this is owner-reported native execution, not an independently decoded receipt by the assistant. No new live remote recovery or cross-host result is inferred. Linux and Windows native execution, live independent-host coordination, and deployment in individual products remain pending. No source changes are made by this evidence update.
