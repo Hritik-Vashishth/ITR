@@ -13,3 +13,12 @@ The owner Mac demonstrated byte-exact synthetic and journaled roundtrips. Assist
 Private destination URLs are intentionally excluded from public documentation. These are historical observations, not results for subsequent revisions.
 
 Candidate 51cf40f383d87afdaa8ee3dc89bcaad14112ae11: owner Mac receipt reports 17/17 tests in 0.079 seconds, exit status zero. Expanded recovery tests passed including local process locking. Pending: independent receipt reconstruction, live accepted-but-uncheckpointed interruption recovery, product adapter deployment, Linux recovery qualification and release review. Local journal locking is not distributed locking. An ambiguous absent remote post must stop rather than risk duplication. No guarantee of exactly-once delivery across journals or hosts.
+
+
+## Universal v0.3 native qualification
+
+Pinned candidate dd8a3982491e11ae2b0a5718ad41370d322c8964: owner Mac report records 36/36 regression tests passing in 1.191 seconds, exit status 0. Independent standard-library verifier executed on the Mac passed all four historical receipts (154721 bytes, nine parts), resolving the prior independent-verification evidence gap.
+
+Two live synthetic experiments passed: real accepted payload part followed by injected exception before checkpoint, and real accepted final receipt followed by injected exception before checkpoint. Both reused accepted comment IDs, reconstructed exact bytes, and reused completed receipts. Digests respectively b4c6981556424c68d37cdac9618acf1245148b33929650c32402108803c5deb5 and 51d7a6709536e2b2ae833c7ed4dd9c7bd52e92d87cfe491f61fca6cdf7ddddef.
+
+The 65 MiB test qualifies a local streaming snapshot, not remote throughput. Cross-host reservation tests used mocks. Live independent-host coordination, Linux execution, power-loss durability and product adapter deployment remain unqualified. The qualification report was retrieved by the assistant; native results are owner-executed, not assistant-executed. No source changes are made by this evidence update.
