@@ -40,6 +40,9 @@ def ensure(repo, identity, owner, confirmed=False):
     ref = "heads/itr-claims/" + identity
     prefix = "repos/" + repo + "/git/"
     if not confirmed:
+        # Reservation creation must not cause workflow execution.
+        if api("repos/" + repo + "/actions/permissions").get("enabled") is not False:
+            raise ValueError("remote claim requires verified disabled GitHub Actions")
         try:
             api(prefix + "refs", {"ref": "refs/" + ref, "sha": owner})
         except (SubprocessError, ValueError, KeyError):
