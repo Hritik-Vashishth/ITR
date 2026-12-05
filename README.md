@@ -1,86 +1,152 @@
-# ITR — Inspectable Text Relay
+# ITR · Inspectable Text Relay
 
-ITR packages a local report in a small, inspectable text envelope. A human can verify it offline or explicitly deliver it to a private GitHub issue. Any authorized reader can retrieve the issue comment and verify its payload with the CLI or an independent implementation. ITR uses no AI model, AI API, hosted runner, or Python package dependencies.
+**Move information. Preserve integrity. Stay independent.**
 
-## Why ITR exists
+A lightweight, open-source relay for files, command output and reviewed reports. Install once, use in any project. No AI model, paid API or third-party Python packages required.
 
-![Five-panel illustration of how ITR grew out of manually relaying context, logs, and results between tools, with human review and verifiable reports.](docs/images/itr-origin.webp)
+[Release v0.3.0 RC1](https://github.com/Hritik-Vashishth/ITR/releases/tag/v0.3.0-rc1) · [Homebrew tap](https://github.com/Hritik-Vashishth/homebrew-itr) · [MIT license](LICENSE)
 
-[Open the full-size illustration](docs/images/itr-origin.webp)
+The default branch contains the original implementation. Install the published RC1 via Homebrew or use its pinned source archive for the capabilities below.
 
-## How ITR works
+## Install & use
+
+```sh
+brew install hritik-vashishth/itr/itr
+itr relay --source file:report.txt --destination stdout:
+```
+
+That's it for local relay. Run the command from any project directory containing your report. GitHub delivery additionally requires an authenticated `gh` CLI and an authorized private repository.
+
+## One interface. Independent components.
 
 ```mermaid
-flowchart TD
-    R["Local report"] --> P["Pack with Base64 and SHA-256"]
-    P --> V["Verify an offline copy"]
-    P --> H["Human reviews source"]
-    H --> G{"Explicit private repository?"}
-    G -->|Yes| C["Post issue comment"]
-    G -->|No| X["Reject delivery"]
-    C --> B["Read back and compare exact bytes"]
+flowchart LR
+    subgraph SRC["SOURCE"]
+        direction TB
+        F["File"]
+        I["Stdin"]
+        L["Last capture"]
+        G["GitHub receipt"]
+    end
+    subgraph CORE["ITR"]
+        direction TB
+        S["Private snapshot"]
+        V["SHA-256 verification"]
+        R["Credential screening"]
+        S --> V --> R
+    end
+    subgraph DST["DESTINATION"]
+        direction TB
+        O["File"]
+        T["Stdout"]
+        H["Private GitHub issue"]
+    end
+    F --> S
+    I --> S
+    L --> S
+    G --> S
+    R --> O
+    R --> T
+    R --> H
+    classDef source fill:#0c3545,stroke:#22d3ee,color:#ecfeff,stroke-width:2px
+    classDef core fill:#30204f,stroke:#a78bfa,color:#faf5ff,stroke-width:2px
+    classDef destination fill:#103e35,stroke:#34d399,color:#ecfdf5,stroke-width:2px
+    style SRC fill:#101d28,stroke:#0e7490,color:#cffafe
+    style CORE fill:#1d152e,stroke:#7c3aed,color:#ede9fe
+    style DST fill:#102820,stroke:#059669,color:#d1fae5
+    class F,I,L,G source
+    class S,V,R core
+    class O,T,H destination
 ```
 
-## Use cases
+Four built-in sources. Three built-in destinations. Trusted custom adapters can extend both interfaces without changing the CLI contract. GitHub delivery adds adaptive compression, multipart verification, persistent recovery and optional receipt authentication.
 
-- Give an authorized collaborator a byte-exact copy of a reviewed local regression report.
-- Hand a synthetic benchmark summary to an assistant that already has read access to the destination issue.
-- Exchange an envelope offline and detect accidental changes to its decoded payload.
+## Evolution · December 4–5, 2026
 
-## Install and run locally
+The original problem was repeated copying between an editor, terminal and conversation. Each subsequent version addressed a real limitation of the previous one.
 
-Clone or download the repository. Run from its root with Python 3.10 or later. Install [GitHub CLI](https://cli.github.com/) only if you plan to use `send`.
-
-```sh
-git clone https://github.com/Hritik-Vashishth/ITR.git
-cd ITR
-python3 itr.py --help
-python3 itr.py pack examples/report.txt > report.itr
-python3 itr.py verify report.itr
-python3 -m unittest -v
+```mermaid
+flowchart LR
+    A["v0.1<br/>Inspectable envelope"] --> B["v0.2<br/>Streaming transport"]
+    B --> C["Recovery<br/>Durable checkpoints"]
+    C --> D["v0.3<br/>Modular relay"]
+    D --> E["RC1<br/>Homebrew"]
+    classDef early fill:#263244,stroke:#94a3b8,color:#f1f5f9,stroke-width:2px
+    classDef transport fill:#142f56,stroke:#60a5fa,color:#eff6ff,stroke-width:2px
+    classDef recovery fill:#493115,stroke:#fbbf24,color:#fffbeb,stroke-width:2px
+    classDef modular fill:#30204f,stroke:#a78bfa,color:#faf5ff,stroke-width:2px
+    classDef shipped fill:#103e35,stroke:#34d399,color:#ecfdf5,stroke-width:2px
+    class A early
+    class B transport
+    class C recovery
+    class D modular
+    class E shipped
 ```
 
-`pack` reads bytes and emits the envelope to standard output. `verify` prints the verified digest and returns a nonzero status for malformed or corrupted envelopes. The report file stays unchanged.
+| Original ITR | Universal ITR today |
+| :--- | :--- |
+| Manual report handoff | Unified source / destination CLI |
+| Single text envelope | Multipart delivery and adaptive compression |
+| Manual retry | Journaled recovery and deduplication |
+| Payload digest | Per-part and whole-payload verification, optional HMAC |
+| Project-specific workflow | Independent, extensible adapters |
+| Local checkout | Portable archive + Homebrew |
+| 5 passing tests | 46 passing tests on each qualified OS |
 
-## Deliver a reviewed report
+## Evidence, not promises
 
-Authenticate GitHub CLI and confirm your account can read the private repository and comment on the issue. Replace both placeholders below with the intended private destination.
+| Qualification | Result |
+| :--- | :--- |
+| macOS ARM64 | **46 / 46 passed** · 1.293 s |
+| Linux x86-64 | **46 / 46 passed** · 6.700 s |
+| Homebrew on macOS | **Installed + smoke tested** (owner-confirmed) |
+| Live GitHub recovery (earlier Mac revision) | **2 / 2 passed** |
+| Historical receipt reconstruction (earlier Mac revision) | **4 / 4 passed** |
+| Windows | Experimental |
+| Live distinct-host coordination | Pending |
 
-```sh
-gh auth login --hostname github.com
-python3 itr.py send examples/report.txt --repo OWNER/PRIVATE_REPO --issue 1 --reviewed
+```mermaid
+flowchart LR
+    A["5"] --> B["9"] --> C["17"] --> D["36"] --> E["46"]
+    E --> M["macOS: PASS"]
+    E --> L["Linux: PASS"]
+    classDef progress fill:#263244,stroke:#94a3b8,color:#f1f5f9,stroke-width:2px
+    class A,B,C,D,E progress
+    classDef done fill:#103e35,stroke:#34d399,color:#ecfdf5,stroke-width:2px
+    class M,L done
 ```
 
-`send` requires an explicit destination and human review attestation. It accepts UTF-8 text up to 40,000 bytes, requires GitHub to report the specified repository as private, and submits the envelope over standard input to `gh`. After posting, it prints the comment ID, fetches the comment and checks both the exact body and decoded bytes. To verify independently, save the raw comment body to a file and run `python3 itr.py verify FILE`.
+Historical suite sizes, not cumulative unique tests. macOS and Linux ran the same frozen 46-test source revision, `6f5f2bec0b2045abd02b12ba63f431129018c735`. Linux Homebrew-specific installation remains untested.
 
-## Protocol v1
+## Everyday commands
 
-```text
-ITR/1
-SHA256: <64 lowercase hexadecimal characters>
-BASE64: <standard padded Base64 of the original bytes>
-```
+| Task | Command |
+| :--- | :--- |
+| Copy a file without overwriting | `itr relay --source file:report.txt --destination file:copy.txt` |
+| Pipe application output | `printf 'hello' \| itr relay --source stdin: --destination stdout:` |
+| Capture a command | `itr run -- python3 -m unittest -v` |
+| Send reviewed captured output | `itr relay --source last: --destination 'github:OWNER/REPO#1' --reviewed` |
+| Retrieve a verified receipt | `itr relay --source 'github:OWNER/REPO#1@RECEIPT_ID' --destination file:report.txt` |
 
-The digest covers the original bytes before Base64 encoding. An empty payload uses an empty value after the `BASE64: ` prefix. A producer uses LF between the three lines and no trailing newline in the posted body. The file verifier accepts LF or CRLF and an optional terminal line ending. Decode line three and recompute SHA-256 over the decoded bytes to check the digest.
+For remote delivery, install GitHub CLI if needed and authenticate using `gh auth login`. Review reports before sending.
 
-## Security and operational limits
+## Design principles
 
-- Review the original report for credentials, personal data, and internal information. `--reviewed` records your attestation. Anyone who can see the comment can decode its Base64.
-- SHA-256 detects payload corruption. Authorship and tamper resistance require a trusted digest or separate authentication, since someone who can edit the body can replace the digest as well.
-- Repository visibility is checked before posting. A concurrent visibility change can race that check, and a later change can reveal earlier comments. Confirm access and visibility independently before posting.
-- A timeout or failed verification can leave a comment behind. Inspect the issue before retrying. Automatic retries, chunking, redaction and incoming instruction execution are outside this implementation.
+**Integrity first. Security by design. Modularity by architecture. Simplicity for the user.**
 
-## Repository and verification
+ITR never requires a specific project or AI system. Credential screening is heuristic, not comprehensive data-loss prevention. SHA-256 does not prove authorship; HMAC authentication requires a securely shared key. GitHub recovery is scoped to cooperating clients and durable journals. Windows and remote reservation features are experimental.
 
-| Path | Purpose |
-| --- | --- |
-| `itr.py` | Standalone CLI and envelope protocol |
-| `test_itr.py` | Local regressions with mocked GitHub operations |
-| `examples/report.txt` | Synthetic report |
-| `LICENSE` | MIT terms and original copyright notice |
+## Documentation
 
-The supplied archive passed 5 of 5 tests. The reviewed source passed 8 of 8 on Linux x86-64 with Python 3.12.16. Offline CLI packing and verification also passed. Live private-issue delivery and other operating systems remain unverified. The repository includes no GitHub Actions workflows.
+| Reference | Details |
+| :--- | :--- |
+| [Release notes](https://github.com/Hritik-Vashishth/ITR/blob/itr-v0.3-independence/docs/release-v0.3.0-rc1.md) | Published scope and pinned revision |
+| [Relay guide](https://github.com/Hritik-Vashishth/ITR/blob/itr-v0.3-independence/docs/relay-guide.md) | CLI, protocol, authentication and recovery |
+| [Architecture](https://github.com/Hritik-Vashishth/ITR/blob/itr-v0.3-independence/docs/architecture.md) | Detailed flowcharts and state model |
+| [Portability](https://github.com/Hritik-Vashishth/ITR/blob/itr-v0.3-independence/docs/portability.md) | Platform and adapter contracts |
+| [Qualification](https://github.com/Hritik-Vashishth/ITR/blob/itr-v0.3-independence/docs/qualification.md) | Historical test evidence |
+| [Deployment](https://github.com/Hritik-Vashishth/ITR/blob/itr-v0.3-independence/docs/deployment.md) | Optional integration into existing software |
 
-## License
+Alternative installation: download the [RC1 source](https://github.com/Hritik-Vashishth/ITR/archive/6f5f2bec0b2045abd02b12ba63f431129018c735.zip), extract, then run `python3 build.py itr.pyz`. Python 3.10+ is intended; not all runtime versions have been qualified.
 
-[MIT](LICENSE).
+MIT licensed.
