@@ -38,7 +38,7 @@ def reconcile(repo, issue, body):
         raise ValueError("reconciliation readback mismatch")
     return cid
 
-def deliver(repo, issue, source, directory, resume=False):
+def deliver(repo, issue, source, directory, resume=False, *, screen=False, remote_claim=False):
     from itr import destination
     destination(repo, issue)
     directory = v2.private_directory(directory)
@@ -54,10 +54,16 @@ def deliver(repo, issue, source, directory, resume=False):
         if not total:
             raise ValueError("empty recovery payload")
         snapshot.seek(0)
+        if screen:
+            import itr_security
+            hits = itr_security.screen(snapshot)
+            if hits:
+                raise ValueError("sensitive-data rules matched: " + ", ".join(hits))
+            snapshot.seek(0)
         identity = hashlib.sha256(json.dumps([repo.lower(), issue, full.hexdigest()]).encode()).hexdigest()
-        return deliver_snapshot(repo, issue, snapshot, directory, identity, resume)
+        return deliver_snapshot(repo, issue, snapshot, directory, identity, resume, remote_claim)
 
-def deliver_snapshot(repo, issue, snapshot, directory, identity, resume):
+def deliver_snapshot(repo, issue, snapshot, directory, identity, resume, remote_claim=False):
     path = directory / (identity + ".json")
     with (directory / (identity + ".lock")).open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -65,6 +71,17 @@ def deliver_snapshot(repo, issue, snapshot, directory, identity, resume):
         if state.get("identity", identity) != identity:
             raise ValueError("journal identity mismatch")
         state["identity"] = identity
+        if path.exists() and state.get("remote_claim", False) != remote_claim:
+            raise ValueError("cannot change remote claim policy of existing transfer")
+        state["remote_claim"] = remote_claim
+        if remote_claim:
+            import itr_claim
+            if "claim_owner" not in state:
+                state["claim_owner"] = itr_claim.prepare(repo)
+                save(path, state)
+            itr_claim.ensure(repo, identity, state["claim_owner"], state.get("claim_confirmed", False))
+            state["claim_confirmed"] = True
+            save(path, state)
         def emit(body, index):
             ids = state["ids"]
             if index < len(ids):
@@ -79,6 +96,8 @@ def deliver_snapshot(repo, issue, snapshot, directory, identity, resume):
                     raise ValueError("pending delivery; use --resume after inspecting issue")
                 cid = reconcile(repo, issue, body)
             else:
+                if remote_claim:
+                    itr_claim.ensure(repo, identity, state["claim_owner"], True)
                 state["pending"] = body
                 save(path, state)
                 cid = v2.post(repo, issue, body)
