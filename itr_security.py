@@ -11,7 +11,7 @@ PATTERNS = {
     "github_token": rb"(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,})",
     "aws_access_key": rb"(?:AKIA|ASIA)[A-Z0-9]{16}",
     "private_key": rb"-----BEGIN (?:[A-Z0-9 ]{0,40})PRIVATE KEY-----",
-    "bearer": rb"(?i:authorization[ \\t]*:[ \\t]*bearer[ \\t]+)[A-Za-z0-9._~+/=-]{12,}",
+    "bearer": rb"(?i:authorization[ \t]*:[ \t]*bearer[ \t]+)[A-Za-z0-9._~+/=-]{12,}",
     "openai_key": rb"sk-(?:proj-)?[A-Za-z0-9_-]{20,}",
 }
 OVERLAP = 512
