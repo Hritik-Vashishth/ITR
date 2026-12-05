@@ -46,9 +46,12 @@ flowchart LR
     R --> O
     R --> T
     R --> H
-    classDef source fill:#e0f2fe,stroke:#0284c7,color:#0c4a6e
-    classDef core fill:#ede9fe,stroke:#7c3aed,color:#2e1065
-    classDef destination fill:#dcfce7,stroke:#16a34a,color:#14532d
+    classDef source fill:#0c3545,stroke:#22d3ee,color:#ecfeff,stroke-width:2px
+    classDef core fill:#30204f,stroke:#a78bfa,color:#faf5ff,stroke-width:2px
+    classDef destination fill:#103e35,stroke:#34d399,color:#ecfdf5,stroke-width:2px
+    style SRC fill:#101d28,stroke:#0e7490,color:#cffafe
+    style CORE fill:#1d152e,stroke:#7c3aed,color:#ede9fe
+    style DST fill:#102820,stroke:#059669,color:#d1fae5
     class F,I,L,G source
     class S,V,R core
     class O,T,H destination
@@ -66,11 +69,11 @@ flowchart LR
     B --> C["Recovery<br/>Durable checkpoints"]
     C --> D["v0.3<br/>Modular relay"]
     D --> E["RC1<br/>Homebrew"]
-    classDef early fill:#e2e8f0,stroke:#64748b,color:#0f172a
-    classDef transport fill:#dbeafe,stroke:#2563eb,color:#172554
-    classDef recovery fill:#fef3c7,stroke:#d97706,color:#451a03
-    classDef modular fill:#ede9fe,stroke:#7c3aed,color:#2e1065
-    classDef shipped fill:#dcfce7,stroke:#16a34a,color:#14532d
+    classDef early fill:#263244,stroke:#94a3b8,color:#f1f5f9,stroke-width:2px
+    classDef transport fill:#142f56,stroke:#60a5fa,color:#eff6ff,stroke-width:2px
+    classDef recovery fill:#493115,stroke:#fbbf24,color:#fffbeb,stroke-width:2px
+    classDef modular fill:#30204f,stroke:#a78bfa,color:#faf5ff,stroke-width:2px
+    classDef shipped fill:#103e35,stroke:#34d399,color:#ecfdf5,stroke-width:2px
     class A early
     class B transport
     class C recovery
@@ -105,7 +108,9 @@ flowchart LR
     A["5"] --> B["9"] --> C["17"] --> D["36"] --> E["46"]
     E --> M["macOS: PASS"]
     E --> L["Linux: PASS"]
-    classDef done fill:#dcfce7,stroke:#16a34a,color:#14532d
+    classDef progress fill:#263244,stroke:#94a3b8,color:#f1f5f9,stroke-width:2px
+    class A,B,C,D,E progress
+    classDef done fill:#103e35,stroke:#34d399,color:#ecfdf5,stroke-width:2px
     class M,L done
 ```
 
