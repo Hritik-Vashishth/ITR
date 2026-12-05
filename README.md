@@ -6,7 +6,19 @@ ITR is a lightweight, inspectable byte relay with explicit source and destinatio
 
 **Qualified:** macOS ARM64 and Linux x86-64, 46/46 regression tests on each at source revision `6f5f2bec0b2045abd02b12ba63f431129018c735`. Windows and live cross-host reservation are experimental. See [release notes](docs/release-v0.3.0-rc1.md).
 
-Quick start from the qualified source revision:
+### Install with Homebrew (macOS and Linux)
+
+```sh
+brew install hritik-vashishth/itr/itr
+```
+
+```sh
+itr relay --source file:report.txt --destination stdout:
+```
+
+The [public Homebrew tap](https://github.com/Hritik-Vashishth/homebrew-itr) pins the qualified source archive and its SHA-256. See the [published RC1 prerelease](https://github.com/Hritik-Vashishth/ITR/releases/tag/v0.3.0-rc1). The owner reports successful Homebrew installation and smoke testing on macOS; Linux native Python regression qualification passed independently. Linux Homebrew-specific installation has not been demonstrated.
+
+### Alternative: build from the qualified source revision
 
 ```sh
 git clone --branch itr-v0.3-independence https://github.com/Hritik-Vashishth/ITR.git
