@@ -69,6 +69,16 @@ class Tests(unittest.TestCase):
         with self.assertRaises(ValueError):
             itr_v2.read('a/b', 1, 42)
 
+    def test_ingest(self):
+        with tempfile.TemporaryDirectory() as directory:
+            data = bytes(range(256)) * 1000
+            path = itr_v2.ingest(io.BytesIO(data), directory)
+            self.assertEqual(path.read_bytes(), data)
+            self.assertEqual(itr_v2.last_path(directory), path)
+            with self.assertRaises(ValueError):
+                itr_v2.ingest(io.BytesIO(b''), directory)
+            self.assertEqual(itr_v2.last_path(directory), path)
+
     def test_capture_failure(self):
         import sys
         with tempfile.TemporaryDirectory() as directory:
