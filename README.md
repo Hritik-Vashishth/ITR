@@ -30,24 +30,137 @@ python3 itr.pyz relay --source file:examples/report.txt --destination stdout:
 
 No mandatory third-party Python packages. GitHub operations additionally need authenticated GitHub CLI. Python 3.10+ is the intended runtime range; qualification is not exhaustive across Python versions or OS releases.
 
-## Why ITR exists
+## Evolution: December 4–5, 2026
 
-![Five-panel illustration of how ITR grew out of manually relaying context, logs, and results between tools, with human review and verifiable reports.](docs/images/itr-origin.webp)
-
-[Open the full-size illustration](docs/images/itr-origin.webp)
-
-## How ITR works
+ITR began as a way to avoid repeatedly copying terminal and editor output into conversations. Every new capability addressed an observed engineering problem. The result is a standalone, reusable relay rather than a product-specific integration.
 
 ```mermaid
 flowchart TD
-    R["Local report"] --> P["Pack with Base64 and SHA-256"]
-    P --> V["Verify an offline copy"]
-    P --> H["Human reviews source"]
-    H --> G{"Explicit private repository?"}
-    G -->|Yes| C["Post issue comment"]
-    G -->|No| X["Reject delivery"]
-    C --> B["Read back and compare exact bytes"]
+    A["Origin: manual copy and paste"] --> B["v0.1: inspectable envelope<br/>SHA-256 + Base64"]
+    B --> C["v0.2: multipart transport<br/>compression + capture"]
+    C --> D["Recovery: durable journal<br/>checkpoint replay + local lock"]
+    D --> E["v0.3: universal relay<br/>streaming + adapters + HMAC"]
+    E --> F["Portable universal<br/>platform abstraction + zipapp"]
+    F --> G["Published RC1<br/>Homebrew + GitHub prerelease"]
+    classDef origin fill:#e2e8f0,stroke:#64748b,color:#0f172a
+    classDef protocol fill:#dbeafe,stroke:#2563eb,color:#172554
+    classDef reliability fill:#fef3c7,stroke:#d97706,color:#451a03
+    classDef modular fill:#ede9fe,stroke:#7c3aed,color:#2e1065
+    classDef shipped fill:#dcfce7,stroke:#16a34a,color:#14532d
+    class A origin
+    class B,C protocol
+    class D reliability
+    class E,F modular
+    class G shipped
 ```
+
+### What changed
+
+| Dimension | Original utility | Universal RC1 |
+| --- | --- | --- |
+| Purpose | Reduce manual copy-paste | Reusable, inspectable byte relay |
+| Payload | Single envelope | Disk-backed snapshots and multipart GitHub transport |
+| Integrity | SHA-256 | Per-part and complete-payload verification |
+| Reliability | Manual inspection after failure | Durable journal, checkpoint reconciliation, local locking |
+| Security | Explicit private destination and review | Heuristic credential screening, optional HMAC receipts, reviewed digest binding |
+| Interfaces | Pack, verify, send | Four source adapters, three destination adapters, explicit custom registration |
+| Portability | Local checkout | Single-file Python archive and platform abstraction |
+| Distribution | Manual checkout | Public Homebrew tap and versioned GitHub prerelease |
+| Qualification | Early five-test baseline | 46/46 macOS ARM64 and 46/46 Linux x86-64 |
+
+### Regression progression
+
+```mermaid
+flowchart LR
+    A["Original<br/>5/5"] --> B["Reviewed v0.1<br/>8/8"] --> C["v0.2<br/>9/9"]
+    C --> D["Recovery<br/>14/14"] --> E["Expanded recovery<br/>17/17"]
+    E --> F["Universal<br/>36/36"] --> G["Portable RC1<br/>46/46 Mac"]
+    G --> H["Same revision<br/>46/46 Linux"]
+    classDef verified fill:#dcfce7,stroke:#16a34a,color:#14532d
+    class A,B,C,D,E,F,G,H verified
+```
+
+Test counts show historical passing suites, not cumulative unique tests. The earlier 36-test Mac revision also passed independent reconstruction of four historical receipts and two live injected-interruption recovery experiments.
+
+## Architecture: install once, relay from any project
+
+```mermaid
+flowchart TD
+    P["Any application, script, human or AI"] --> CLI["itr relay: explicit source and destination"]
+    CLI -. selects .-> S
+    CLI -. selects .-> D
+    subgraph S["Source adapters"]
+        F["file:"] 
+        I["stdin:"]
+        L["last:"]
+        G["github: receipt"]
+    end
+    S --> SNAP["Private snapshot + SHA-256<br/>credential screening"]
+    SNAP --> D
+    subgraph D["Destination adapters"]
+        O["file: atomic no-overwrite"]
+        T["stdout: raw bytes"]
+        R["github: reviewed private issue"]
+    end
+    R --> J["ITR/2 chunking + compression<br/>journal + readback + receipt"]
+    J --> H["Optional detached HMAC authentication"]
+    SNAP -.-> OS["Platform security boundary"]
+    J -.-> OS
+    OS --> POSIX["macOS / Linux<br/>qualified"]
+    OS --> WIN["Windows<br/>experimental"]
+    classDef input fill:#dbeafe,stroke:#2563eb,color:#172554
+    classDef core fill:#ede9fe,stroke:#7c3aed,color:#2e1065
+    classDef output fill:#dcfce7,stroke:#16a34a,color:#14532d
+    classDef experimental fill:#fef3c7,stroke:#d97706,color:#451a03
+    class P,CLI,F,I,L,G input
+    class SNAP,J,H,OS core
+    class O,T,R,POSIX output
+    class WIN experimental
+```
+
+Transport-specific recovery and compression belong to the GitHub path, not every destination. Additional adapters must implement their own authorization and delivery guarantees. Applications remain independent of ITR; integration is optional.
+
+### Recovery state model
+
+```mermaid
+flowchart TD
+    A["Reviewed snapshot"] --> B["Transfer identity + exclusive local lock"]
+    B --> C{"Pending checkpoint?"}
+    C -->|No| D["Persist intended POST"]
+    C -->|Yes, explicit resume| E["Find exact matching remote record"]
+    E --> F{"Exactly one verified match?"}
+    F -->|No| X["Stop safely; inspect manually"]
+    F -->|Yes| G["Reuse accepted ID"]
+    D --> H["POST + exact readback"]
+    H --> G
+    G --> I["Persist checkpoint"]
+    I --> K{"Final receipt?"}
+    K -->|No| C
+    K -->|Yes| V["Reconstruct and verify complete payload"]
+    classDef normal fill:#dbeafe,stroke:#2563eb,color:#172554
+    classDef check fill:#fef3c7,stroke:#d97706,color:#451a03
+    classDef success fill:#dcfce7,stroke:#16a34a,color:#14532d
+    classDef stop fill:#fee2e2,stroke:#dc2626,color:#7f1d1d
+    class A,B,D,E,H,I normal
+    class C,F,K check
+    class G,V success
+    class X stop
+```
+
+## Release scorecard
+
+| Gate | Evidence |
+| --- | --- |
+| macOS ARM64 regression | 46/46 passed (1.293 s, owner execution) |
+| Linux x86-64 regression | 46/46 passed (6.700 s, sandbox execution) |
+| Earlier live GitHub recovery | 2/2 injected interruptions recovered on Mac |
+| Historical receipt reconstruction | 4/4 independently reconstructed on Mac |
+| Homebrew | Published tap; Mac installation and smoke test owner-confirmed |
+| Windows | Experimental; native qualification deferred |
+| Distinct-host reservation | Experimental; mocked tests only |
+| Linux Homebrew | Installation-specific test pending |
+
+**Principles:** integrity first, explicit authorization, optional integration, minimal dependencies, simple interfaces. No AI model or paid API is required.
 
 ## Use cases
 
