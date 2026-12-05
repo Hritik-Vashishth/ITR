@@ -1,0 +1,153 @@
+"""ITR/2: ordered multipart delivery with a final verified receipt."""
+import argparse
+import base64
+import hashlib
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+CHUNK = 24000
+
+def sha(data):
+    return hashlib.sha256(data).hexdigest()
+
+def encode(kind, fields):
+    return "ITR/2 " + kind + "\n" + json.dumps(fields, sort_keys=True, separators=(",", ":"))
+
+def decode(body, kind):
+    header, raw = body.split("\n", 1)
+    if header != "ITR/2 " + kind:
+        raise ValueError("unexpected ITR record type")
+    fields = json.loads(raw)
+    if not isinstance(fields, dict):
+        raise ValueError("invalid record")
+    return fields
+
+def post(repo, issue, body):
+    from itr import gh, destination
+    endpoint = destination(repo, issue)
+    try:
+        result = json.loads(gh("api", "--hostname", "github.com", endpoint,
+            "--method", "POST", "--input", "-", payload=json.dumps({"body": body})))
+        cid = result["id"]
+        if type(cid) is not int or cid < 1:
+            raise ValueError("invalid comment ID")
+    except (subprocess.SubprocessError, ValueError, KeyError, TypeError) as exc:
+        raise ValueError("delivery unconfirmed; inspect the issue before retrying") from exc
+    print("Posted comment ID:", cid, flush=True)
+    if read(repo, issue, cid) != body:
+        raise ValueError("remote readback mismatch")
+    return cid
+
+def read(repo, issue, cid):
+    from itr import gh
+    if type(cid) is not int or cid < 1:
+        raise ValueError("invalid comment ID")
+    result = json.loads(gh("api", "--hostname", "github.com",
+        f"repos/{repo}/issues/comments/{cid}"))
+    expected = f"https://api.github.com/repos/{repo}/issues/{issue}"
+    if result.get("issue_url", "").lower() != expected.lower():
+        raise ValueError("comment belongs to another issue")
+    return result["body"]
+
+def send_stream(repo, issue, stream):
+    # Each part is independently checked. Only the final receipt marks completion.
+    full = hashlib.sha256()
+    previous = None
+    count = total = 0
+    while True:
+        data = stream.read(CHUNK)
+        if not data:
+            break
+        count += 1
+        total += len(data)
+        full.update(data)
+        body = encode("PART", {"index": count, "previous": previous,
+            "sha256": sha(data), "base64": base64.b64encode(data).decode("ascii")})
+        previous = post(repo, issue, body)
+    if not count:
+        raise ValueError("empty report; capture output before sending")
+    receipt = encode("RECEIPT", {"parts": count, "bytes": total,
+        "sha256": full.hexdigest(), "last": previous})
+    cid = post(repo, issue, receipt)
+    print("Receipt:", f"https://github.com/{repo}/issues/{issue}#issuecomment-{cid}")
+    print("VERIFIED SHA256:", full.hexdigest())
+    return cid
+
+def retrieve(repo, issue, cid, output):
+    from itr import destination, unpack
+    destination(repo, issue)
+    body = read(repo, issue, cid)
+    if body.startswith("ITR/1\n"):
+        output.write(unpack(body))
+        return
+    receipt = decode(body, "RECEIPT")
+    count, total, previous = receipt["parts"], receipt["bytes"], receipt["last"]
+    if type(count) is not int or count < 1 or type(total) is not int or total < 1:
+        raise ValueError("invalid receipt")
+    if not (count - 1) * CHUNK < total <= count * CHUNK:
+        raise ValueError("invalid receipt length")
+    # Reverse chain permits bounded comment sizes without a growing ID manifest.
+    # Use disk-backed temporary storage and publish nothing until fully verified.
+    with tempfile.TemporaryFile() as tmp:
+        for index in range(count, 0, -1):
+            part = decode(read(repo, issue, previous), "PART")
+            if type(part["index"]) is not int or part["index"] != index:
+                raise ValueError("part order mismatch")
+            data = base64.b64decode(part["base64"], validate=True)
+            expected = total - (count - 1) * CHUNK if index == count else CHUNK
+            if len(data) != expected or sha(data) != part["sha256"]:
+                raise ValueError("part integrity mismatch")
+            tmp.seek((index - 1) * CHUNK)
+            tmp.write(data)
+            previous = part["previous"]
+        if previous is not None:
+            raise ValueError("unexpected chain predecessor")
+        tmp.seek(0)
+        full = hashlib.sha256()
+        while data := tmp.read(CHUNK):
+            full.update(data)
+        if full.hexdigest() != receipt["sha256"]:
+            raise ValueError("report integrity mismatch")
+        tmp.seek(0)
+        while data := tmp.read(CHUNK):
+            output.write(data)
+
+def capture(command, directory):
+    if not command:
+        raise ValueError("command required after --")
+    directory = Path(directory).expanduser()
+    directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+    # Unique files avoid overwriting other sessions.
+    fd, name = tempfile.mkstemp(prefix="run-", suffix=".log", dir=directory)
+    path = Path(name)
+    print("ITR log:", path, file=sys.stderr, flush=True)
+    with os.fdopen(fd, "wb") as log:
+        try:
+            with subprocess.Popen(command, stdout=subprocess.PIPE,
+                                  stderr=subprocess.STDOUT) as child:
+                while data := child.stdout.read1(65536):
+                    log.write(data)
+                    log.flush()
+                    sys.stdout.buffer.write(data)
+                    sys.stdout.buffer.flush()
+                code = child.wait()
+        except OSError as exc:
+            code = 127
+            log.write(("\nITR launch error: " + str(exc) + "\n").encode("utf-8"))
+        log.write(("\nITR exit status: " + str(code) + "\n").encode("ascii"))
+    fd, marker = tempfile.mkstemp(prefix=".last-", dir=directory)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        f.write(path.name)
+    os.replace(marker, directory / "last")
+    return code if code >= 0 else 128 - code
+
+def last_path(directory):
+    directory = Path(directory).expanduser()
+    name = (directory / "last").read_text(encoding="utf-8")
+    if Path(name).name != name or not name.startswith("run-") or not name.endswith(".log"):
+        raise ValueError("invalid last capture pointer")
+    return directory / name
