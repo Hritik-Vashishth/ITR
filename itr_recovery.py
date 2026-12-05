@@ -42,12 +42,22 @@ def deliver(repo, issue, source, directory, resume=False):
     from itr import destination
     destination(repo, issue)
     directory = v2.private_directory(directory)
-    # Read the reviewed snapshot once. Limit memory and disk exposure.
-    with Path(source).open("rb") as f:
-        data = f.read(64 * 1024 * 1024 + 1)
-    if not data or len(data) > 64 * 1024 * 1024:
-        raise ValueError("recovery payload must be 1 byte to 64 MiB")
-    identity = hashlib.sha256(json.dumps([repo.lower(), issue, v2.sha(data)]).encode()).hexdigest()
+    # Private disk snapshot: one pass over the original, bounded memory.
+    with tempfile.TemporaryFile(dir=directory) as snapshot:
+        full = hashlib.sha256()
+        total = 0
+        with Path(source).open("rb") as original:
+            while chunk := original.read(v2.CHUNK):
+                snapshot.write(chunk)
+                full.update(chunk)
+                total += len(chunk)
+        if not total:
+            raise ValueError("empty recovery payload")
+        snapshot.seek(0)
+        identity = hashlib.sha256(json.dumps([repo.lower(), issue, full.hexdigest()]).encode()).hexdigest()
+        return deliver_snapshot(repo, issue, snapshot, directory, identity, resume)
+
+def deliver_snapshot(repo, issue, snapshot, directory, identity, resume):
     path = directory / (identity + ".json")
     with (directory / (identity + ".lock")).open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -76,5 +86,5 @@ def deliver(repo, issue, source, directory, resume=False):
             state["pending"] = None
             save(path, state)
             return cid
-        return v2.send_stream(repo, issue, __import__("io").BytesIO(data),
+        return v2.send_stream(repo, issue, snapshot,
                               emit=emit, transfer=identity)
