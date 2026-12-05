@@ -111,6 +111,8 @@ def main():
     receive.add_argument('--repo', required=True)
     receive.add_argument('--issue', type=int, required=True)
     receive.add_argument('--comment', type=int, required=True)
+    receive.add_argument('--key-file')
+    receive.add_argument('--tag')
     args = parser.parse_args()
     try:
         if args.action == 'send':
@@ -147,7 +149,15 @@ def main():
         elif args.action == 'last':
             print(itr_v2.last_path(args.directory))
         elif args.action == 'fetch':
-            itr_v2.retrieve(args.repo, args.issue, args.comment, sys.stdout.buffer)
+            if bool(args.key_file) != bool(args.tag):
+                raise ValueError("authenticated fetch requires both --key-file and --tag")
+            check = None
+            if args.key_file:
+                import itr_security
+                key = itr_security.read_key(args.key_file)
+                def check(receipt):
+                    itr_security.verify(args.repo, args.issue, args.comment, receipt, key, args.tag)
+            itr_v2.retrieve(args.repo, args.issue, args.comment, sys.stdout.buffer, receipt_check=check)
         elif args.action == 'pack':
             print(envelope(args.file.read_bytes()))
         else:
