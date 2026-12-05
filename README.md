@@ -94,3 +94,35 @@ Repeat the same command to reuse verified checkpoints. After an ambiguous POST, 
 ## Integration contract
 
 Products should call ITR as an external CLI, pin an audited revision, capture with `run -- COMMAND` or `ingest`, preserve the real command exit status, review the exact report, and deliver to an explicitly configured private issue. Keep receipt ID, destination and expected digest with local evidence. Fetch into a temporary file and verify before consuming; never execute received content. JDX/MINER use research evidence; Sentienoesis uses dataset-independent experiment logs; OMNOMITY uses execution and independent QA evidence. No automatic publication or product-specific dependency. Integration adapters and unattended use remain unqualified.
+
+
+## Universal relay (v0.3 development candidate)
+
+Install from an audited checkout: `sh install.sh`. The launcher is created at ~/.local/bin/itr; add that directory to PATH if necessary. The installer refuses to replace a different existing launcher and does not change shell configuration. Keep the checkout in place. Python 3.10+ is required; GitHub destinations also require authenticated gh.
+
+```sh
+itr relay --source file:report.txt --destination file:report-copy.txt
+itr relay --source file:report.txt --destination 'github:OWNER/PRIVATE_REPO#1' --reviewed
+printf 'hello' | itr relay --source stdin: --destination file:hello.txt
+```
+
+File and stdin sources and file and private GitHub issue destinations are implemented. Additional trusted adapters may be registered in the explicit SOURCES and DESTINATIONS registries by application code. No executable code is loaded from a URI. SSH, HTTP, clipboard and direct AI connectors are future adapters, not implemented.
+
+The relay screens the exact private snapshot with heuristic credential rules; it does not guarantee detection of personal information, encoded secrets or every credential. Remote delivery requires review; use --expected-sha256 to bind a separately reviewed digest. Local destination creation refuses overwrite. Recovery uses a disk snapshot with 24,000-byte chunk reads; journal size grows with part count. There is no fixed 64 MiB payload ceiling in this path; disk capacity and service constraints still apply. Legacy commands remain available.
+
+### Authentication
+
+Use a securely provisioned owner-only key file (at least 32 random bytes). Never send the key through ITR. A trusted sender can authenticate an already verified ITR/2 receipt:
+
+```sh
+itr authenticate --repo OWNER/PRIVATE_REPO --issue 1 --comment RECEIPT_ID --key-file KEYFILE
+itr fetch --repo OWNER/PRIVATE_REPO --issue 1 --comment RECEIPT_ID --key-file KEYFILE --tag TRUSTED_TAG > recovered.txt
+```
+
+The tag is detached HMAC-SHA256 and binds the complete receipt, repo, issue and comment ID. Obtain it from the trusted sender; anyone with the shared key can produce tags. This is not a public-key signature. The authenticate command signs receipt metadata, not independently verified content; the sender must verify the intended receipt first. Authenticated fetch checks the same receipt used for full reconstruction before output. No secret keys are embedded or automatically distributed.
+
+### Optional cross-host coordination
+
+Use --remote-claim with relay or recover only in an explicitly private, designated repository where Actions are verified disabled and the caller has permission to create Git refs. The mechanism reserves refs/heads/itr-claims/TRANSFER_ID using atomic creation and a unique owner commit. It creates a persistent branch reference and does not modify main. There is no automatic release, force update or takeover; preserve the owning journal. Existing remote refs can prevent a new host from sending. All participating hosts must opt in and use independent journals. Uncoordinated clients, administrators, ref deletion and permission changes are outside the guarantee.
+
+See [architecture diagrams](docs/architecture.md), [qualification evidence](docs/qualification.md) and [release gates](docs/release-gates.md). v0.3 is a candidate, not a qualified release.
