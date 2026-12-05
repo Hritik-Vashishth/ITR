@@ -94,14 +94,18 @@ def send_stream(repo, issue, stream, emit=None, transfer=None):
     print("VERIFIED SHA256:", full.hexdigest())
     return cid
 
-def retrieve(repo, issue, cid, output):
+def retrieve(repo, issue, cid, output, *, receipt_check=None):
     from itr import destination, unpack
     destination(repo, issue)
     body = read(repo, issue, cid)
     if body.startswith("ITR/1\n"):
+        if receipt_check is not None:
+            raise ValueError("authenticated retrieval requires an ITR/2 receipt")
         output.write(unpack(body))
         return
     receipt = decode(body, "RECEIPT")
+    if receipt_check is not None:
+        receipt_check(receipt)
     count, total, previous = receipt["parts"], receipt["bytes"], receipt["last"]
     if type(count) is not int or count < 1 or type(total) is not int or total < 1:
         raise ValueError("invalid receipt")
