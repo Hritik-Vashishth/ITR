@@ -2,11 +2,11 @@
 
 **Move information. Preserve integrity. Stay independent.**
 
-A lightweight, open-source relay for files, command output and reviewed reports. Install once, use in any project. No AI model, paid API or third-party Python packages required.
+A lightweight, open-source relay for files, command output, reviewed reports and opt-in persistent request-driven observability. Install once, use in any project. No AI model, paid API or third-party Python packages required.
 
-[Release v0.3.0 RC1](https://github.com/Hritik-Vashishth/ITR/releases/tag/v0.3.0-rc1) · [Homebrew tap](https://github.com/Hritik-Vashishth/homebrew-itr) · [MIT license](LICENSE)
+[v0.4.0 RC1 source](https://github.com/Hritik-Vashishth/ITR/tree/itr-v0.4-request-relay) · [Previous v0.3.0 RC1 release](https://github.com/Hritik-Vashishth/ITR/releases/tag/v0.3.0-rc1) · [Homebrew tap](https://github.com/Hritik-Vashishth/homebrew-itr) · [MIT license](LICENSE)
 
-The default branch contains the original implementation. Install the published RC1 via Homebrew or use its pinned source archive for the capabilities below.
+v0.4 extends the existing v0.3 relay without changing the ITR/1 or ITR/2 wire formats. The macOS request listener is explicitly opt-in; ordinary relay commands work without a background service. This is a release candidate, not a claim of universal platform or production qualification.
 
 ## Install & use
 
@@ -15,7 +15,51 @@ brew install hritik-vashishth/itr/itr
 itr relay --source file:report.txt --destination stdout:
 ```
 
-That's it for local relay. Run the command from any project directory containing your report. GitHub delivery additionally requires an authenticated `gh` CLI and an authorized private repository.
+Already installed? Run `brew update && brew upgrade itr`. That's it for local relay. Run the command from any project directory containing your report. GitHub delivery additionally requires an authenticated `gh` CLI and an authorized private repository.
+
+## Persistent request relay (macOS)
+
+For a long-running build, experiment or research laboratory, enable ITR once and designate the command to observe. An authorized assistant can then post a snapshot request to the configured private issue. No clipboard transfer, repeated terminal interaction or per-request confirmation is needed.
+
+```sh
+gh auth login --hostname github.com
+itr watch install --repo OWNER/PRIVATE_REPO --issue 1 --consent
+itr watch capture -- python3 -m unittest -v
+```
+
+The local GitHub account ID and login, repository and issue are pinned at installation. The service accepts only the exact two-line comment:
+
+```text
+ITR/REQUEST 1
+snapshot
+```
+
+An assistant with authorized access can post this comment and read the correlated ITR/2 receipt. A chat shortcut such as **ITR** is a convention implemented by that assistant, not a universal ChatGPT or third-party API.
+
+```mermaid
+flowchart TD
+    A["Authorized requester"] --> Q["Private GitHub issue · exact request"]
+    Q --> L["macOS LaunchAgent · request validation"]
+    C["Explicitly designated local command"] --> S["Private bounded capture"]
+    L --> S
+    S --> V["Credential screening + durable claim"]
+    V --> R["ITR/2 verified receipt"]
+    R --> A
+    classDef request fill:#142f56,stroke:#60a5fa,color:#eff6ff,stroke-width:2px
+    classDef local fill:#30204f,stroke:#a78bfa,color:#faf5ff,stroke-width:2px
+    classDef delivery fill:#103e35,stroke:#34d399,color:#ecfdf5,stroke-width:2px
+    class A,Q request
+    class L,C,S local
+    class V,R delivery
+```
+
+- The latest designated capture is available during execution and after completion, including the exit status. The snapshot is a bounded UTF-8 tail (up to about 23 KiB), not a complete terminal archive.
+- No remote command execution, arbitrary file reads, global shell history or clipboard access. Older output that was never captured cannot be recovered. One capture at a time; a new capture replaces the old one.
+- Requests expire after five minutes; edited, wrong-account and replayed requests are rejected. The listener polls approximately every ten seconds, subject to network and process availability.
+- Consent applies only to the designated capture. Secret-pattern screening is heuristic, not comprehensive DLP. Never capture sensitive customer or credential-bearing commands.
+- Use `itr watch status` to inspect state and `itr watch uninstall` to remove the listener. On a Homebrew upgrade, an existing listener may reference an older versioned executable; stop it before upgrading and reinstall it afterward. A source-installed listener does not automatically migrate to Homebrew.
+
+See [request protocol and lifecycle](docs/request-relay.md).
 
 ## One interface. Independent components.
 
@@ -71,6 +115,7 @@ flowchart LR
     B --> C["Recovery<br/>Durable checkpoints"]
     C --> D["v0.3<br/>Modular relay"]
     D --> E["RC1<br/>Homebrew"]
+    E --> F["v0.4 RC1<br/>Request relay"]
     classDef early fill:#263244,stroke:#94a3b8,color:#f1f5f9,stroke-width:2px
     classDef transport fill:#142f56,stroke:#60a5fa,color:#eff6ff,stroke-width:2px
     classDef recovery fill:#493115,stroke:#fbbf24,color:#fffbeb,stroke-width:2px
@@ -80,7 +125,7 @@ flowchart LR
     class B transport
     class C recovery
     class D modular
-    class E shipped
+    class E,F shipped
 ```
 
 | Original ITR | Universal ITR today |
@@ -91,7 +136,8 @@ flowchart LR
 | Payload digest | Per-part and whole-payload verification, optional HMAC |
 | Project-specific workflow | Independent, extensible adapters |
 | Local checkout | Portable archive + Homebrew |
-| 5 passing tests | 46 passing tests on each qualified OS |
+| 5 passing tests | 46-test v0.3 qualification; v0.4 adds request tests |
+| Manual initiation | Opt-in persistent snapshot requests on macOS |
 
 ## Evidence, not promises
 
@@ -104,6 +150,8 @@ flowchart LR
 | Historical receipt reconstruction (earlier Mac revision) | **4 / 4 passed** |
 | Windows | Experimental |
 | Live distinct-host coordination | Pending |
+| v0.4 macOS request relay | **2 live request-response cycles independently digest-checked** |
+| v0.4 Linux / packaged LaunchAgent | Pending separate qualification |
 
 ```mermaid
 flowchart LR
@@ -116,7 +164,7 @@ flowchart LR
     class M,L done
 ```
 
-Historical suite sizes, not cumulative unique tests. macOS and Linux ran the same frozen 46-test source revision, `6f5f2bec0b2045abd02b12ba63f431129018c735`. Linux Homebrew-specific installation remains untested.
+Historical suite sizes, not cumulative unique tests. The v0.4 owner installation ran its regression suite before enabling the listener; exact suite count/timing were not separately relayed. Both live request-response cycles delivered request-correlated MINER snapshots (2,720 and 23,609 bytes); the assistant independently recomputed matching SHA-256 digests. These observations qualify the tested source workflow only, not the Homebrew-packaged LaunchAgent or unrestricted historical terminal capture. macOS and Linux ran the same frozen 46-test source revision, `6f5f2bec0b2045abd02b12ba63f431129018c735`. Linux Homebrew-specific installation remains untested.
 
 ## Everyday commands
 
@@ -126,9 +174,11 @@ Historical suite sizes, not cumulative unique tests. macOS and Linux ran the sam
 | Pipe application output | `printf 'hello' \| itr relay --source stdin: --destination stdout:` |
 | Capture a command | `itr run -- python3 -m unittest -v` |
 | Send reviewed captured output | `itr relay --source last: --destination 'github:OWNER/REPO#1' --reviewed` |
+| Install persistent request listener (macOS) | `itr watch install --repo OWNER/PRIVATE_REPO --issue 1 --consent` |
+| Designate a command for live observation | `itr watch capture -- python3 -m unittest -v` |
 | Retrieve a verified receipt | `itr relay --source 'github:OWNER/REPO#1@RECEIPT_ID' --destination file:report.txt` |
 
-For remote delivery, install GitHub CLI if needed and authenticate using `gh auth login`. Review reports before sending.
+For remote delivery, install GitHub CLI if needed and authenticate using `gh auth login`. Review reports before sending, or explicitly consent to scoped automatic delivery through the request listener.
 
 ## Design principles
 
@@ -140,6 +190,8 @@ ITR never requires a specific project or AI system. Credential screening is heur
 
 | Reference | Details |
 | :--- | :--- |
+| [Request relay](docs/request-relay.md) | Persistent service, consent, request protocol and limitations |
+| [v0.4 RC1 qualification](docs/release-v0.4.0-rc1.md) | Tested source revision and observed live evidence |
 | [Release notes](https://github.com/Hritik-Vashishth/ITR/blob/itr-v0.3-independence/docs/release-v0.3.0-rc1.md) | Published scope and pinned revision |
 | [Relay guide](https://github.com/Hritik-Vashishth/ITR/blob/itr-v0.3-independence/docs/relay-guide.md) | CLI, protocol, authentication and recovery |
 | [Architecture](https://github.com/Hritik-Vashishth/ITR/blob/itr-v0.3-independence/docs/architecture.md) | Detailed flowcharts and state model |
@@ -147,6 +199,6 @@ ITR never requires a specific project or AI system. Credential screening is heur
 | [Qualification](https://github.com/Hritik-Vashishth/ITR/blob/itr-v0.3-independence/docs/qualification.md) | Historical test evidence |
 | [Deployment](https://github.com/Hritik-Vashishth/ITR/blob/itr-v0.3-independence/docs/deployment.md) | Optional integration into existing software |
 
-Alternative installation: download the [RC1 source](https://github.com/Hritik-Vashishth/ITR/archive/6f5f2bec0b2045abd02b12ba63f431129018c735.zip), extract, then run `python3 build.py itr.pyz`. Python 3.10+ is intended; not all runtime versions have been qualified.
+Alternative installation: download the [v0.4 RC1 tested source](https://github.com/Hritik-Vashishth/ITR/archive/398e2f7177d8dbb0ef487f6511d0579606df6b8f.zip), extract, then run `python3 build.py itr.pyz`. Python 3.10+ is intended; not all runtime versions have been qualified.
 
 MIT licensed.

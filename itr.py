@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ITR: explicit, verified relay of reviewed text to private GitHub issues."""
+"""ITR: inspectable, verified modular relay."""
 import argparse
 import base64
 import hashlib
@@ -8,6 +8,7 @@ import pathlib
 import re
 import subprocess
 import sys
+import itr_v2
 
 def gh(*args, payload=None):
     result = subprocess.run(
@@ -49,39 +50,56 @@ def destination(repo, issue):
     return f'repos/{repo}/issues/{issue}/comments'
 
 def send(repo, issue, data):
-    if len(data) > 40000:
-        raise ValueError('report exceeds 40,000 bytes; split manually')
-    data.decode('utf-8')
-    endpoint = destination(repo, issue)
-    body = envelope(data)
-    try:
-        result = json.loads(gh(
-            'api', '--hostname', 'github.com', endpoint, '--method', 'POST',
-            '--input', '-', payload=json.dumps({'body': body}),
-        ))
-        cid = result['id']
-        if type(cid) is not int or cid < 1:
-            raise ValueError('invalid comment ID')
-    except (subprocess.SubprocessError, ValueError, KeyError, TypeError) as exc:
-        raise ValueError('delivery unconfirmed; inspect the issue before retrying') from exc
-    print('Posted comment ID:', cid, flush=True)
-    remote = json.loads(gh('api','--hostname','github.com',f'repos/{repo}/issues/comments/{cid}'))
-    if remote['body'] != body or unpack(remote['body']) != data:
-        raise ValueError('remote readback mismatch')
-    print('VERIFIED SHA256:', digest(data))
+    import io
+    return itr_v2.send_stream(repo, issue, io.BytesIO(data))
 
 def main():
+    if len(sys.argv)>1 and sys.argv[1]=='watch':
+        try:
+            import itr_watch
+            return itr_watch.main(sys.argv[2:])
+        except (OSError,ValueError,KeyError,TypeError,subprocess.SubprocessError) as exc:
+            print('ITR watch failed:', exc, file=sys.stderr)
+            return 1
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest='action', required=True)
 
     delivery = commands.add_parser('send', help='post to an explicitly private issue')
-    delivery.add_argument('file', type=pathlib.Path)
+    delivery.add_argument('file', nargs='?', type=pathlib.Path)
+    delivery.add_argument('--last', action='store_true', help='send the latest completed capture')
+    delivery.add_argument('--directory', default='~/.itr')
     delivery.add_argument('--repo', required=True)
     delivery.add_argument('--issue', required=True, type=int)
     delivery.add_argument(
         '--reviewed', action='store_true', required=True,
         help='confirm the report contains no secrets or sensitive data',
     )
+    recovery = commands.add_parser('recover', help='journaled private delivery')
+    recovery.add_argument('file', type=pathlib.Path)
+    recovery.add_argument('--repo', required=True)
+    recovery.add_argument('--issue', required=True, type=int)
+    recovery.add_argument('--directory', default='~/.itr/recovery')
+    recovery.add_argument('--reviewed', action='store_true', required=True)
+    recovery.add_argument('--resume', action='store_true')
+    recovery.add_argument('--screen', action='store_true')
+    recovery.add_argument('--remote-claim', action='store_true')
+    recovery.add_argument('--expected-sha256')
+    relay = commands.add_parser('relay', help='relay between explicit adapters')
+    relay.add_argument('--source', required=True)
+    relay.add_argument('--destination', required=True)
+    relay.add_argument('--reviewed', action='store_true')
+    relay.add_argument('--resume', action='store_true')
+    relay.add_argument('--remote-claim', action='store_true')
+    relay.add_argument('--expected-sha256')
+    relay.add_argument('--directory', default='~/.itr/recovery')
+    for action in ('authenticate', 'verify-auth'):
+        auth = commands.add_parser(action, help='detached shared-key receipt authentication')
+        auth.add_argument('--repo', required=True)
+        auth.add_argument('--issue', required=True, type=int)
+        auth.add_argument('--comment', required=True, type=int)
+        auth.add_argument('--key-file', required=True)
+        if action == 'verify-auth':
+            auth.add_argument('--tag', required=True)
     commands.add_parser('pack', help='write an envelope to stdout').add_argument(
         'file', type=pathlib.Path,
     )
@@ -89,12 +107,64 @@ def main():
         'file', type=pathlib.Path,
     )
 
+    run = commands.add_parser('run', help='capture command output and exit status locally')
+    run.add_argument('--directory', default='~/.itr')
+    run.add_argument('command', nargs=argparse.REMAINDER)
+    ingest = commands.add_parser('ingest', help='capture exported text or bytes from stdin')
+    ingest.add_argument('--directory', default='~/.itr')
+    last = commands.add_parser('last', help='show the latest completed capture path')
+    last.add_argument('--directory', default='~/.itr')
+    receive = commands.add_parser('fetch', help='retrieve and verify a receipt or v1 comment')
+    receive.add_argument('--repo', required=True)
+    receive.add_argument('--issue', type=int, required=True)
+    receive.add_argument('--comment', type=int, required=True)
+    receive.add_argument('--key-file')
+    receive.add_argument('--tag')
     args = parser.parse_args()
     try:
         if args.action == 'send':
-            with args.file.open('rb') as source:
-                data = source.read(40001)
-            send(args.repo, args.issue, data)
+            if (args.file is None) == (not args.last):
+                raise ValueError('choose exactly one file or --last')
+            path = itr_v2.last_path(args.directory) if args.last else args.file
+            with path.open('rb') as source:
+                itr_v2.send_stream(args.repo, args.issue, source)
+        elif args.action == 'recover':
+            import itr_recovery
+            itr_recovery.deliver(args.repo, args.issue, args.file, args.directory, args.resume, screen=args.screen, remote_claim=args.remote_claim, expected_sha256=args.expected_sha256)
+        elif args.action == 'relay':
+            import itr_adapters
+            itr_adapters.relay(args.source, args.destination, sys.stdin.buffer,
+                reviewed=args.reviewed, resume=args.resume, remote_claim=args.remote_claim,
+                expected_sha256=args.expected_sha256, directory=args.directory)
+        elif args.action in ('authenticate', 'verify-auth'):
+            import itr_security
+            destination(args.repo, args.issue)
+            receipt = itr_v2.decode(itr_v2.read(args.repo, args.issue, args.comment), "RECEIPT")
+            key = itr_security.read_key(args.key_file)
+            if args.action == 'authenticate':
+                print(itr_security.authenticate(args.repo, args.issue, args.comment, receipt, key))
+            else:
+                itr_security.verify(args.repo, args.issue, args.comment, receipt, key, args.tag)
+                print("RECEIPT AUTHENTICATION PASS")
+        elif args.action == 'run':
+            command = args.command
+            if command and command[0] == '--':
+                command = command[1:]
+            return itr_v2.capture(command, args.directory)
+        elif args.action == 'ingest':
+            itr_v2.ingest(sys.stdin.buffer, args.directory)
+        elif args.action == 'last':
+            print(itr_v2.last_path(args.directory))
+        elif args.action == 'fetch':
+            if bool(args.key_file) != bool(args.tag):
+                raise ValueError("authenticated fetch requires both --key-file and --tag")
+            check = None
+            if args.key_file:
+                import itr_security
+                key = itr_security.read_key(args.key_file)
+                def check(receipt):
+                    itr_security.verify(args.repo, args.issue, args.comment, receipt, key, args.tag)
+            itr_v2.retrieve(args.repo, args.issue, args.comment, sys.stdout.buffer, receipt_check=check)
         elif args.action == 'pack':
             print(envelope(args.file.read_bytes()))
         else:
