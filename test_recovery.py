@@ -100,6 +100,7 @@ class RecoveryTests(unittest.TestCase):
             self.deliver(True)
         self.assertEqual(len(self.remote), 1)
 
+    @unittest.skipUnless(__import__('os').name == 'posix', 'POSIX child lock fixture')
     def test_process_lock(self):
         import subprocess
         import sys
