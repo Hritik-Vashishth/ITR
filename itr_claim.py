@@ -22,6 +22,8 @@ def prepare(repo):
     meta = api("repos/" + repo)
     if meta.get("private") is not True or meta.get("visibility") != "private":
         raise ValueError("remote claim requires private repository")
+    if api("repos/" + repo + "/actions/permissions").get("enabled") is not False:
+        raise ValueError("remote claim requires verified disabled GitHub Actions")
     base = api("repos/" + repo + "/commits/" + quote(meta["default_branch"], safe=""))
     parent = checked_sha(base["sha"])
     tree = checked_sha(base["commit"]["tree"]["sha"])
@@ -31,7 +33,6 @@ def prepare(repo):
     return checked_sha(result["sha"])
 
 def ensure(repo, identity, owner, confirmed=False):
-    from itr import destination
     # Caller also checks issue/destination. Only an atomic create is allowed.
     if not isinstance(identity, str) or not re.fullmatch(r"[0-9a-f]{64}", identity):
         raise ValueError("invalid transfer identity")
