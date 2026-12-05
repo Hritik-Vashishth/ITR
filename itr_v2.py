@@ -1,5 +1,4 @@
 """ITR/2: ordered multipart delivery with a final verified receipt."""
-import argparse
 import base64
 import hashlib
 import json
@@ -65,8 +64,15 @@ def send_stream(repo, issue, stream):
         count += 1
         total += len(data)
         full.update(data)
-        body = encode("PART", {"index": count, "previous": previous,
-            "sha256": sha(data), "base64": base64.b64encode(data).decode("ascii")})
+        fields = {"index": count, "previous": previous,
+            "sha256": sha(data), "base64": base64.b64encode(data).decode("ascii")}
+        # Optional readable copy for consumers that cannot run a decoder.
+        # Base64 is always authoritative; omit the copy if it would exceed the budget.
+        fields["text_preview"] = data.decode("utf-8", errors="replace")
+        body = encode("PART", fields)
+        if len(body) > 60000:
+            del fields["text_preview"]
+            body = encode("PART", fields)
         previous = post(repo, issue, body)
     if not count:
         raise ValueError("empty report; capture output before sending")
@@ -121,6 +127,8 @@ def capture(command, directory):
         raise ValueError("command required after --")
     directory = Path(directory).expanduser()
     directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if directory.is_symlink() or directory.stat().st_mode & 0o077:
+        raise ValueError("capture directory must be private (chmod 700)")
     # Unique files avoid overwriting other sessions.
     fd, name = tempfile.mkstemp(prefix="run-", suffix=".log", dir=directory)
     path = Path(name)
