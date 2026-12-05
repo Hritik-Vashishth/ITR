@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ITR: explicit, verified relay of reviewed text to private GitHub issues."""
+"""ITR: inspectable, verified modular relay."""
 import argparse
 import base64
 import hashlib
@@ -74,6 +74,25 @@ def main():
     recovery.add_argument('--directory', default='~/.itr/recovery')
     recovery.add_argument('--reviewed', action='store_true', required=True)
     recovery.add_argument('--resume', action='store_true')
+    recovery.add_argument('--screen', action='store_true')
+    recovery.add_argument('--remote-claim', action='store_true')
+    recovery.add_argument('--expected-sha256')
+    relay = commands.add_parser('relay', help='relay between explicit adapters')
+    relay.add_argument('--source', required=True)
+    relay.add_argument('--destination', required=True)
+    relay.add_argument('--reviewed', action='store_true')
+    relay.add_argument('--resume', action='store_true')
+    relay.add_argument('--remote-claim', action='store_true')
+    relay.add_argument('--expected-sha256')
+    relay.add_argument('--directory', default='~/.itr/recovery')
+    for action in ('authenticate', 'verify-auth'):
+        auth = commands.add_parser(action, help='detached shared-key receipt authentication')
+        auth.add_argument('--repo', required=True)
+        auth.add_argument('--issue', required=True, type=int)
+        auth.add_argument('--comment', required=True, type=int)
+        auth.add_argument('--key-file', required=True)
+        if action == 'verify-auth':
+            auth.add_argument('--tag', required=True)
     commands.add_parser('pack', help='write an envelope to stdout').add_argument(
         'file', type=pathlib.Path,
     )
@@ -102,7 +121,22 @@ def main():
                 itr_v2.send_stream(args.repo, args.issue, source)
         elif args.action == 'recover':
             import itr_recovery
-            itr_recovery.deliver(args.repo, args.issue, args.file, args.directory, args.resume)
+            itr_recovery.deliver(args.repo, args.issue, args.file, args.directory, args.resume, screen=args.screen, remote_claim=args.remote_claim, expected_sha256=args.expected_sha256)
+        elif args.action == 'relay':
+            import itr_adapters
+            itr_adapters.relay(args.source, args.destination, sys.stdin.buffer,
+                reviewed=args.reviewed, resume=args.resume, remote_claim=args.remote_claim,
+                expected_sha256=args.expected_sha256, directory=args.directory)
+        elif args.action in ('authenticate', 'verify-auth'):
+            import itr_security
+            destination(args.repo, args.issue)
+            receipt = itr_v2.decode(itr_v2.read(args.repo, args.issue, args.comment), "RECEIPT")
+            key = itr_security.read_key(args.key_file)
+            if args.action == 'authenticate':
+                print(itr_security.authenticate(args.repo, args.issue, args.comment, receipt, key))
+            else:
+                itr_security.verify(args.repo, args.issue, args.comment, receipt, key, args.tag)
+                print("RECEIPT AUTHENTICATION PASS")
         elif args.action == 'run':
             command = args.command
             if command and command[0] == '--':
