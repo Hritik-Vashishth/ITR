@@ -1,0 +1,80 @@
+"""Opt-in crash recovery for ITR/2. POSIX local lock; no automatic ambiguous POST retry."""
+import hashlib
+import json
+import os
+import fcntl
+import tempfile
+from pathlib import Path
+import itr_v2 as v2
+
+def save(path, state):
+    fd, name = tempfile.mkstemp(dir=path.parent)
+    try:
+        with os.fdopen(fd, "w") as f:
+            json.dump(state, f, sort_keys=True)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(name, path)
+        fd = os.open(path.parent, os.O_RDONLY)
+        try:
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+    finally:
+        if os.path.exists(name):
+            os.unlink(name)
+
+def reconcile(repo, issue, body):
+    from itr import gh, destination
+    endpoint = destination(repo, issue)
+    # Exhaust all pages; never interpret a failed listing as absence.
+    pages = json.loads(gh("api", "--hostname", "github.com", "--paginate",
+                          "--slurp", endpoint + "?per_page=100"))
+    matches = [c["id"] for page in pages for c in page if c.get("body") == body]
+    if len(matches) != 1:
+        raise ValueError("ambiguous delivery: expected exactly one matching comment; inspect issue")
+    cid = matches[0]
+    if v2.read(repo, issue, cid) != body:
+        raise ValueError("reconciliation readback mismatch")
+    return cid
+
+def deliver(repo, issue, source, directory, resume=False):
+    from itr import destination
+    destination(repo, issue)
+    directory = v2.private_directory(directory)
+    # Read the reviewed snapshot once. Limit memory and disk exposure.
+    with Path(source).open("rb") as f:
+        data = f.read(64 * 1024 * 1024 + 1)
+    if not data or len(data) > 64 * 1024 * 1024:
+        raise ValueError("recovery payload must be 1 byte to 64 MiB")
+    identity = hashlib.sha256(json.dumps([repo.lower(), issue, v2.sha(data)]).encode()).hexdigest()
+    path = directory / (identity + ".json")
+    with (directory / (identity + ".lock")).open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        state = json.loads(path.read_text()) if path.exists() else {"ids": [], "pending": None}
+        if state.get("identity", identity) != identity:
+            raise ValueError("journal identity mismatch")
+        state["identity"] = identity
+        def emit(body, index):
+            ids = state["ids"]
+            if index < len(ids):
+                cid = ids[index]
+                if v2.read(repo, issue, cid) != body:
+                    raise ValueError("checkpoint readback mismatch")
+                return cid
+            if index != len(ids):
+                raise ValueError("invalid checkpoint order")
+            if state["pending"] is not None:
+                if not resume or state["pending"] != body:
+                    raise ValueError("pending delivery; use --resume after inspecting issue")
+                cid = reconcile(repo, issue, body)
+            else:
+                state["pending"] = body
+                save(path, state)
+                cid = v2.post(repo, issue, body)
+            ids.append(cid)
+            state["pending"] = None
+            save(path, state)
+            return cid
+        return v2.send_stream(repo, issue, __import__("io").BytesIO(data),
+                              emit=emit, transfer=identity)
