@@ -1,6 +1,22 @@
 # ITR — Inspectable Text Relay
 
-ITR packages a local report in a small, inspectable text envelope. A human can verify it offline or explicitly deliver it to a private GitHub issue. Any authorized reader can retrieve the issue comment and verify its payload with the CLI or an independent implementation. ITR uses no AI model, AI API, hosted runner, or Python package dependencies.
+ITR is a lightweight, inspectable byte relay with explicit source and destination adapters, integrity verification, optional authentication and journaled GitHub delivery. It works independently of any project or AI model. ITR uses no AI model, AI API, hosted runner, or Python package dependencies.
+
+## v0.3.0 RC1 — Universal Relay
+
+**Qualified:** macOS ARM64 and Linux x86-64, 46/46 regression tests on each at source revision `6f5f2bec0b2045abd02b12ba63f431129018c735`. Windows and live cross-host reservation are experimental. See [release notes](docs/release-v0.3.0-rc1.md).
+
+Quick start from the qualified source revision:
+
+```sh
+git clone --branch itr-v0.3-independence https://github.com/Hritik-Vashishth/ITR.git
+cd ITR
+git checkout --detach 6f5f2bec0b2045abd02b12ba63f431129018c735
+python3 build.py itr.pyz
+python3 itr.pyz relay --source file:examples/report.txt --destination stdout:
+```
+
+No mandatory third-party Python packages. GitHub operations additionally need authenticated GitHub CLI. Python 3.10+ is the intended runtime range; qualification is not exhaustive across Python versions or OS releases.
 
 ## Why ITR exists
 
@@ -32,7 +48,7 @@ flowchart TD
 Clone or download the repository. Run from its root with Python 3.10 or later. Install [GitHub CLI](https://cli.github.com/) only if you plan to use `send`.
 
 ```sh
-git clone https://github.com/Hritik-Vashishth/ITR.git
+git clone --branch itr-v0.3-independence https://github.com/Hritik-Vashishth/ITR.git
 cd ITR
 python3 itr.py --help
 python3 itr.py pack examples/report.txt > report.itr
@@ -79,24 +95,24 @@ The digest covers the original bytes before Base64 encoding. An empty payload us
 | `examples/report.txt` | Synthetic report |
 | `LICENSE` | MIT terms and original copyright notice |
 
-The supplied archive passed 5 of 5 tests. The reviewed source passed 8 of 8 on Linux x86-64 with Python 3.12.16. Offline CLI packing and verification also passed. Historical Mac owner evidence: nine tests passed, a 93,021-byte synthetic multipart roundtrip matched exactly, and a 1,229-byte regression log was delivered with a verified receipt. Recovery-branch tests await Mac qualification. The repository includes no GitHub Actions workflows.
+The supplied archive passed 5 of 5 tests. The reviewed source passed 8 of 8 on Linux x86-64 with Python 3.12.16. Offline CLI packing and verification also passed. Historical Mac owner evidence: nine tests passed, a 93,021-byte synthetic multipart roundtrip matched exactly, and a 1,229-byte regression log was delivered with a verified receipt. Subsequent recovery and portable universal revisions passed their scoped qualification; see the evidence document. The repository includes no GitHub Actions workflows.
 
 ## License
 
 [MIT](LICENSE).
 
-## ITR/2 recovery candidate
+## ITR/2 journaled recovery
 
 `python3 itr.py recover REPORT --repo OWNER/PRIVATE_REPO --issue 1 --reviewed`
 
-Repeat the same command to reuse verified checkpoints. After an ambiguous POST, inspect the destination and add `--resume` to reconcile exactly one matching comment. Zero or multiple matches fail closed: no automatic resend. Preserve the private journal under ~/.itr/recovery; never delete it to bypass ambiguity. A local POSIX advisory lock excludes concurrent cooperating processes sharing that directory, not independent hosts. Identical bytes to the same destination intentionally share an identity. Input is limited to 64 MiB for this opt-in path. Journal contains payload material; protect it like the original report. Existing send/fetch and ITR/1 remain supported. No new wire version: optional transfer field is ignored by old readers. Recovery qualification is pending. SHA-256 is not authentication.
+Repeat the same command to reuse verified checkpoints. After an ambiguous POST, inspect the destination and add `--resume` to reconcile exactly one matching comment. Zero or multiple matches fail closed: no automatic resend. Preserve the private journal under ~/.itr/recovery; never delete it to bypass ambiguity. A local POSIX advisory lock excludes concurrent cooperating processes sharing that directory, not independent hosts. Identical bytes to the same destination intentionally share an identity. The historical 64 MiB limit was removed; disk capacity, journal growth and remote service limits still apply. Journal contains payload material; protect it like the original report. Existing send/fetch and ITR/1 remain supported. No new wire version: optional transfer field is ignored by old readers. Live recovery passed on the earlier 36-test Mac baseline; the 46-test revision passed native regressions on both platforms. SHA-256 is not authentication.
 
 ## Integration contract
 
 Products should call ITR as an external CLI, pin an audited revision, capture with `run -- COMMAND` or `ingest`, preserve the real command exit status, review the exact report, and deliver to an explicitly configured private issue. Keep receipt ID, destination and expected digest with local evidence. Fetch into a temporary file and verify before consuming; never execute received content. JDX/MINER use research evidence; Sentienoesis uses dataset-independent experiment logs; OMNOMITY uses execution and independent QA evidence. No automatic publication or product-specific dependency. Integration adapters and unattended use remain unqualified.
 
 
-## Universal relay (v0.3 development candidate)
+## Universal relay
 
 Install from an audited checkout: `sh install.sh`. The launcher is created at ~/.local/bin/itr; add that directory to PATH if necessary. The installer refuses to replace a different existing launcher and does not change shell configuration. Keep the checkout in place. Python 3.10+ is required; GitHub destinations also require authenticated gh.
 
@@ -125,14 +141,14 @@ The tag is detached HMAC-SHA256 and binds the complete receipt, repo, issue and 
 
 Use --remote-claim with relay or recover only in an explicitly private, designated repository where Actions are verified disabled and the caller has permission to create Git refs. The mechanism reserves refs/heads/itr-claims/TRANSFER_ID using atomic creation and a unique owner commit. It creates a persistent branch reference and does not modify main. There is no automatic release, force update or takeover; preserve the owning journal. Existing remote refs can prevent a new host from sending. All participating hosts must opt in and use independent journals. Uncoordinated clients, administrators, ref deletion and permission changes are outside the guarantee.
 
-See [architecture diagrams](docs/architecture.md), [qualification evidence](docs/qualification.md) and [release gates](docs/release-gates.md). v0.3 is a candidate, not a qualified release.
+See [architecture diagrams](docs/architecture.md), [qualification evidence](docs/qualification.md) and [release gates](docs/release-gates.md). RC1 is scoped to macOS and Linux; not a general-production security guarantee.
 
 ### Deployment and qualification
 
-See [pinned application integration and native qualification](docs/deployment.md). The earlier Mac candidate passed 36 regression tests, four independently verified historical receipts, and two live interruption recovery experiments. The final security-hardening candidate adds capture directory ownership checks and three tests, plus an opt-in live contention harness. Linux and distinct-host qualification remain pending. Do not treat a development branch as a published qualified release.
+See [pinned application integration and native qualification](docs/deployment.md). The earlier Mac candidate passed 36 regression tests, four independently verified historical receipts, and two live interruption recovery experiments. The final security-hardening candidate adds capture directory ownership checks and three tests, plus an opt-in live contention harness. Linux native regression qualification passed; distinct-host qualification remains pending. Do not treat a development branch as a published qualified release.
 
 
-### Portable packaging (candidate)
+### Portable packaging
 
 Build a single Python archive from the audited checkout:
 
