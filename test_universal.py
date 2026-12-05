@@ -111,6 +111,8 @@ class UniversalTests(unittest.TestCase):
     def test_claim_contention(self):
         refs = {}
         def api(endpoint, payload=None):
+            if endpoint.endswith("/actions/permissions"):
+                return {"enabled": False}
             if payload is not None:
                 ref = payload["ref"]
                 if ref in refs:
@@ -128,6 +130,8 @@ class UniversalTests(unittest.TestCase):
     def test_claim_lost_response(self):
         ref = "refs/heads/itr-claims/" + "a"*64
         def api(endpoint, payload=None):
+            if endpoint.endswith("/actions/permissions"):
+                return {"enabled": False}
             if payload is not None:
                 raise subprocess.TimeoutExpired("gh", 30)
             return {"ref": ref, "object": {"sha": "b"*40}}
@@ -143,3 +147,35 @@ class UniversalTests(unittest.TestCase):
             "--directory", str(self.journal)], capture_output=True, check=True)
         self.assertEqual(out.read_bytes(), b"hello")
         self.assertIn(b"VERIFIED SHA256", result.stdout)
+
+    def test_bearer_tab_screening(self):
+        self.assertIn("bearer", s.screen(io.BytesIO(b"Authorization:\tBearer\t" + b"a"*20)))
+
+    def test_claim_actions_gate(self):
+        with patch.object(c, "api", return_value={"enabled": True}) as api:
+            with self.assertRaises(ValueError):
+                c.ensure("a/b", "a"*64, "b"*40)
+            self.assertEqual(api.call_count, 1)
+
+    def test_cli_authentication(self):
+        import itr
+        key = self.root / "key"
+        key.write_bytes(b"k"*32)
+        key.chmod(0o600)
+        receipt = {"sha256": "a"*64, "parts": 1, "bytes": 3, "last": 8}
+        base = ["--repo", "a/b", "--issue", "1", "--comment", "9", "--key-file", str(key)]
+        tag = s.authenticate("a/b", 1, 9, receipt, b"k"*32)
+        with patch.object(itr, "destination"), patch.object(v, "read", return_value=v.encode("RECEIPT", receipt)):
+            with patch.object(sys, "argv", ["itr", "verify-auth", *base, "--tag", tag]):
+                self.assertEqual(itr.main(), 0)
+            with patch.object(sys, "argv", ["itr", "verify-auth", *base, "--tag", "0"*64]):
+                self.assertEqual(itr.main(), 1)
+
+    def test_installer_idempotent(self):
+        home = self.root / "home"
+        home.mkdir()
+        env = dict(os.environ, HOME=str(home))
+        for _ in range(2):
+            subprocess.run(["sh", "install.sh"], env=env, check=True, capture_output=True)
+        launcher = home / ".local/bin/itr"
+        subprocess.run([str(launcher), "--help"], env=env, check=True, capture_output=True)
