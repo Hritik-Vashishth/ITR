@@ -179,3 +179,14 @@ class UniversalTests(unittest.TestCase):
             subprocess.run(["sh", "install.sh"], env=env, check=True, capture_output=True)
         launcher = home / ".local/bin/itr"
         subprocess.run([str(launcher), "--help"], env=env, check=True, capture_output=True)
+
+    def test_authenticated_fetch_rejects_before_output(self):
+        receipt = {"sha256": "a"*64, "parts": 1, "bytes": 3, "last": 8}
+        out = io.BytesIO()
+        def check(body):
+            s.verify("a/b", 1, 9, body, b"k"*32, "0"*64)
+        with patch("itr.destination"), patch.object(v, "read", return_value=v.encode("RECEIPT", receipt)) as read:
+            with self.assertRaises(ValueError):
+                v.retrieve("a/b", 1, 9, out, receipt_check=check)
+            self.assertEqual(read.call_count, 1)
+        self.assertEqual(out.getvalue(), b"")
