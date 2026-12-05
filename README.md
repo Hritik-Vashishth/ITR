@@ -106,7 +106,7 @@ itr relay --source file:report.txt --destination 'github:OWNER/PRIVATE_REPO#1' -
 printf 'hello' | itr relay --source stdin: --destination file:hello.txt
 ```
 
-File and stdin sources and file and private GitHub issue destinations are implemented. Additional trusted adapters may be registered in the explicit SOURCES and DESTINATIONS registries by application code. No executable code is loaded from a URI. SSH, HTTP, clipboard and direct AI connectors are future adapters, not implemented.
+File, stdin, verified private GitHub receipt and latest-capture sources are implemented; file, private GitHub issue and stdout destinations are implemented. Additional trusted adapters may be registered through itr_adapters.register_adapter by application code. The source contract returns a context-managed binary reader; the destination contract receives a private snapshot path, digest and options. Custom adapter code is trusted and responsible for its own authorization and output guarantees. No executable code is loaded from a URI. SSH, HTTP, clipboard and direct AI connectors are future adapters, not implemented; command output can be piped via stdin.
 
 The relay screens the exact private snapshot with heuristic credential rules; it does not guarantee detection of personal information, encoded secrets or every credential. Remote delivery requires review; use --expected-sha256 to bind a separately reviewed digest. Local destination creation refuses overwrite. Recovery uses a disk snapshot with 24,000-byte chunk reads; journal size grows with part count. There is no fixed 64 MiB payload ceiling in this path; disk capacity and service constraints still apply. Legacy commands remain available.
 
@@ -130,3 +130,27 @@ See [architecture diagrams](docs/architecture.md), [qualification evidence](docs
 ### Deployment and qualification
 
 See [pinned application integration and native qualification](docs/deployment.md). The earlier Mac candidate passed 36 regression tests, four independently verified historical receipts, and two live interruption recovery experiments. The final security-hardening candidate adds capture directory ownership checks and three tests, plus an opt-in live contention harness. Linux and distinct-host qualification remain pending. Do not treat a development branch as a published qualified release.
+
+
+### Portable packaging (candidate)
+
+Build a single Python archive from the audited checkout:
+
+```sh
+python3 build.py itr.pyz
+python3 itr.pyz relay --source file:report.txt --destination stdout:
+```
+
+On Windows with Python installed use `py -3 itr.pyz relay ...` (or the appropriate Python executable). The same archive contains the platform-independent CLI and protocol plus isolated OS security adapters. No shell installer is required. The POSIX launcher remains optional. Python 3.10+ is required; GitHub operations require gh. Windows uses a native PowerShell ACL check and msvcrt byte-range locking; if privacy cannot be established it refuses private operations. Directory fsync guarantees are POSIX-specific; Windows uses file flush and replace. Native Windows qualification is pending, and arbitrary OS support is not claimed.
+
+Additional relay examples:
+
+```sh
+itr relay --source last: --destination 'github:OWNER/PRIVATE_REPO#1' --reviewed
+itr relay --source 'github:OWNER/PRIVATE_REPO#1@RECEIPT_ID' --destination file:recovered.txt
+itr relay --source file:report.txt --destination stdout:
+```
+
+Stdout emits only payload bytes on success; the digest diagnostic goes to stderr. The GitHub source performs integrity verification before handing data to the next adapter; an externally trusted expected digest or authenticated fetch is necessary for authenticated origin. The source adapter does not automatically trust remote content. All remote destinations require explicit review. Never pipe retrieved content into an interpreter.
+
+See [portability and adapter boundaries](docs/portability.md).
