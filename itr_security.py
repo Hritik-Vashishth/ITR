@@ -30,11 +30,20 @@ def screen(stream):
 
 def read_key(path):
     # Fail closed on symlinks, non-regular files and overly broad permissions.
-    fd = os.open(Path(path).expanduser(), os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    from itr_platform import private_path
+    path = Path(path).expanduser()
+    if os.name == "nt":
+        private_path(path, directory=False)
+    fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0))
     with os.fdopen(fd, "rb") as f:
         meta = os.fstat(f.fileno())
-        if not stat.S_ISREG(meta.st_mode) or meta.st_uid != os.getuid() or meta.st_mode & 0o077:
+        if not stat.S_ISREG(meta.st_mode) or (os.name == "posix" and (meta.st_uid != os.getuid() or meta.st_mode & 0o077)):
             raise ValueError("key must be an owner-only regular file")
+        if os.name == "nt":
+            private_path(path, directory=False)
+            current = path.stat()
+            if (current.st_dev, current.st_ino) != (meta.st_dev, meta.st_ino):
+                raise ValueError("key changed during open")
         key = f.read(4097)
     if not 32 <= len(key) <= 4096:
         raise ValueError("key must contain 32 to 4096 bytes of secret material")
