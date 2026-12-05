@@ -38,7 +38,7 @@ def reconcile(repo, issue, body):
         raise ValueError("reconciliation readback mismatch")
     return cid
 
-def deliver(repo, issue, source, directory, resume=False, *, screen=False, remote_claim=False):
+def deliver(repo, issue, source, directory, resume=False, *, screen=False, remote_claim=False, expected_sha256=None):
     from itr import destination
     destination(repo, issue)
     directory = v2.private_directory(directory)
@@ -53,6 +53,8 @@ def deliver(repo, issue, source, directory, resume=False, *, screen=False, remot
                 total += len(chunk)
         if not total:
             raise ValueError("empty recovery payload")
+        if expected_sha256 is not None and full.hexdigest() != expected_sha256:
+            raise ValueError("reviewed digest does not match snapshot")
         snapshot.seek(0)
         if screen:
             import itr_security
