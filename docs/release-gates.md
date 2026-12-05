@@ -10,3 +10,5 @@ Use a designated private repository with Actions disabled and verified permissio
 
 ## Release
 Existing v0.2 evidence stays intact. New tests and live checks must pass before labeling v0.3 qualified. Document actual platform coverage, credential screening limitations, shared-key trust model and service/storage constraints. Do not merge main or enable Actions. Product adapters must be exercised independently before claiming deployment. No paid services required.
+
+The executable native qualification helpers are scripts/verify_receipts.py (independent decoder, supplied trusted receipt digests) and scripts/qualify_live.py (real private issue writes with explicit --approved-live, synthetic data only). The latter injects an exception after confirmed remote readback, for both a payload part and the receipt. It tests reuse of accepted IDs and exact reconstructed bytes. It is not a power-loss test, and does not modify or delete historical comments. Preserve the new test journals.
