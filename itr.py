@@ -77,6 +77,8 @@ def main():
     run = commands.add_parser('run', help='capture command output and exit status locally')
     run.add_argument('--directory', default='~/.itr')
     run.add_argument('command', nargs=argparse.REMAINDER)
+    ingest = commands.add_parser('ingest', help='capture exported text or bytes from stdin')
+    ingest.add_argument('--directory', default='~/.itr')
     last = commands.add_parser('last', help='show the latest completed capture path')
     last.add_argument('--directory', default='~/.itr')
     receive = commands.add_parser('fetch', help='retrieve and verify a receipt or v1 comment')
@@ -96,6 +98,8 @@ def main():
             if command and command[0] == '--':
                 command = command[1:]
             return itr_v2.capture(command, args.directory)
+        elif args.action == 'ingest':
+            itr_v2.ingest(sys.stdin.buffer, args.directory)
         elif args.action == 'last':
             print(itr_v2.last_path(args.directory))
         elif args.action == 'fetch':
