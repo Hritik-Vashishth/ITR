@@ -3,6 +3,7 @@ import base64
 import hashlib
 import json
 import os
+import stat
 from pathlib import Path
 import subprocess
 import sys
@@ -158,8 +159,9 @@ def retrieve(repo, issue, cid, output, *, receipt_check=None):
 def private_directory(directory):
     directory = Path(directory).expanduser()
     directory.mkdir(mode=0o700, parents=True, exist_ok=True)
-    if directory.is_symlink() or directory.stat().st_mode & 0o077:
-        raise ValueError("capture directory must be private (chmod 700)")
+    meta = directory.lstat()
+    if not stat.S_ISDIR(meta.st_mode) or meta.st_uid != os.getuid() or meta.st_mode & 0o077:
+        raise ValueError("capture directory must be an owner-only directory (chmod 700)")
     return directory
 
 def remember(directory, path):
