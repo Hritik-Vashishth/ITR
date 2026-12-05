@@ -85,3 +85,49 @@ class RecoveryTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.deliver(True)
         self.assertEqual(len(self.remote), 2)
+
+    def test_interruption_after_checkpoint(self):
+        original = self.post
+        def interrupted(repo, issue, body):
+            if len(self.remote) == 1:
+                raise KeyboardInterrupt()
+            return original(repo, issue, body)
+        with patch.object(v2, "post", side_effect=interrupted):
+            with self.assertRaises(KeyboardInterrupt):
+                self.deliver()
+        self.assertEqual(len(self.remote), 1)
+        with self.assertRaises(ValueError):
+            self.deliver(True)
+        self.assertEqual(len(self.remote), 1)
+
+    def test_process_lock(self):
+        import subprocess
+        import sys
+        import hashlib
+        import json
+        directory = v2.private_directory(self.root / "journal")
+        identity = hashlib.sha256(json.dumps(["a/b", 1, v2.sha(self.source.read_bytes())]).encode()).hexdigest()
+        lock = directory / (identity + ".lock")
+        code = "import fcntl,sys; f=open(sys.argv[1],'a'); fcntl.flock(f,fcntl.LOCK_EX); print('READY',flush=True); sys.stdin.read()"
+        child = subprocess.Popen([sys.executable, "-c", code, str(lock)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+        try:
+            self.assertEqual(child.stdout.readline().strip(), "READY")
+            with self.assertRaises(BlockingIOError):
+                self.deliver()
+            self.assertFalse(self.remote)
+        finally:
+            child.communicate(timeout=5)
+        self.assertEqual(self.deliver(), 3)
+
+    def test_receipt_timeout_after_acceptance(self):
+        original = self.post
+        def interrupted(repo, issue, body):
+            cid = original(repo, issue, body)
+            if body.startswith("ITR/2 RECEIPT"):
+                raise ValueError("receipt response lost")
+            return cid
+        with patch.object(v2, "post", side_effect=interrupted):
+            with self.assertRaises(ValueError):
+                self.deliver()
+        self.assertEqual(self.deliver(True), 3)
+        self.assertEqual(len(self.remote), 3)
