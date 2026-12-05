@@ -1,0 +1,15 @@
+# ITR v0.2 qualification
+
+Candidate 3f8a85bc7afbb582aa6bf57c8e4dbd924300d1a6: owner Mac execution 14/14 tests in 0.047 seconds. Live journaled delivery repeated with identical receipt and byte-exact reconstruction.
+
+Independent standard-library Base64/zlib/SHA-256 checks of retrieved encoded payloads passed for all three historical reports (151851 bytes, eight parts). No reliance on text previews. The initial reported decoding discrepancy did not reproduce.
+
+| Evidence | Bytes | Parts | SHA-256 |
+| --- | ---: | ---: | --- |
+| Synthetic multipart | 93021 | 4 | e7f0d95016a09278602ec3bb766f05fc3c4b4552badb52e6ec105dc516948c03 |
+| Regression capture | 1229 | 1 | cad95c57e632909d4dc826d9fbcaeb2360c111e343be94f5892916ca0f219d9e |
+| Journaled delivery | 57601 | 3 | d9f367f3e7f1a68785b4e306f5ca0f565086203205a0cb7991f1a9efe9772b56 |
+
+Private destination URLs are intentionally excluded from public documentation. These are historical observations, not results for subsequent revisions.
+
+Pending: 17-test expanded Mac suite, live accepted-but-uncheckpointed interruption recovery, product adapter deployment, Linux recovery qualification and release review. Local journal locking is not distributed locking. An ambiguous absent remote post must stop rather than risk duplication. No guarantee of exactly-once delivery across journals or hosts.
