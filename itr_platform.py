@@ -26,7 +26,7 @@ foreach ($r in $rules) {
   if ($r.AccessControlType -eq 'Allow' -and $allowed -notcontains $r.IdentityReference.Value) { exit 4 }
 }
 # Reject a null DACL (which allows everyone).
-$raw = New-Object Security.AccessControl.RawSecurityDescriptor -ArgumentList $acl.Sddl
+$raw = [Security.AccessControl.RawSecurityDescriptor]::new($acl.Sddl)
 if ($null -eq $raw.DiscretionaryAcl) { exit 5 }
 exit 0
 """
