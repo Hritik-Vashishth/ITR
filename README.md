@@ -1,156 +1,204 @@
-# ITR — Inspectable Text Relay
+# ITR · Inspectable Text Relay
 
-ITR packages a local report in a small, inspectable text envelope. A human can verify it offline or explicitly deliver it to a private GitHub issue. Any authorized reader can retrieve the issue comment and verify its payload with the CLI or an independent implementation. ITR uses no AI model, AI API, hosted runner, or Python package dependencies.
+**Move information. Preserve integrity. Stay independent.**
 
-## Why ITR exists
+A lightweight, open-source relay for files, command output, reviewed reports and opt-in persistent request-driven observability. Install once, use in any project. No AI model, paid API or third-party Python packages required.
 
-![Five-panel illustration of how ITR grew out of manually relaying context, logs, and results between tools, with human review and verifiable reports.](docs/images/itr-origin.webp)
+[v0.4.0 RC1 source](https://github.com/Hritik-Vashishth/ITR/tree/itr-v0.4-request-relay) · [Previous v0.3.0 RC1 release](https://github.com/Hritik-Vashishth/ITR/releases/tag/v0.3.0-rc1) · [Homebrew tap](https://github.com/Hritik-Vashishth/homebrew-itr) · [MIT license](LICENSE)
 
-[Open the full-size illustration](docs/images/itr-origin.webp)
+v0.4 extends the existing v0.3 relay without changing the ITR/1 or ITR/2 wire formats. The macOS request listener is explicitly opt-in; ordinary relay commands work without a background service. This is a release candidate, not a claim of universal platform or production qualification.
 
-## How ITR works
-
-```mermaid
-flowchart TD
-    R["Local report"] --> P["Pack with Base64 and SHA-256"]
-    P --> V["Verify an offline copy"]
-    P --> H["Human reviews source"]
-    H --> G{"Explicit private repository?"}
-    G -->|Yes| C["Post issue comment"]
-    G -->|No| X["Reject delivery"]
-    C --> B["Read back and compare exact bytes"]
-```
-
-## Use cases
-
-- Give an authorized collaborator a byte-exact copy of a reviewed local regression report.
-- Hand a synthetic benchmark summary to an assistant that already has read access to the destination issue.
-- Exchange an envelope offline and detect accidental changes to its decoded payload.
-
-## Install and run locally
-
-Clone or download the repository. Run from its root with Python 3.10 or later. Install [GitHub CLI](https://cli.github.com/) only if you plan to use `send`.
+## Install & use
 
 ```sh
-git clone https://github.com/Hritik-Vashishth/ITR.git
-cd ITR
-python3 itr.py --help
-python3 itr.py pack examples/report.txt > report.itr
-python3 itr.py verify report.itr
-python3 -m unittest -v
-```
-
-`pack` reads bytes and emits the envelope to standard output. `verify` prints the verified digest and returns a nonzero status for malformed or corrupted envelopes. The report file stays unchanged.
-
-## Deliver a reviewed report
-
-Authenticate GitHub CLI and confirm your account can read the private repository and comment on the issue. Replace both placeholders below with the intended private destination.
-
-```sh
-gh auth login --hostname github.com
-python3 itr.py send examples/report.txt --repo OWNER/PRIVATE_REPO --issue 1 --reviewed
-```
-
-`send` requires an explicit destination and human review attestation. ITR/2 splits input bytes into 24,000-byte parts, requires GitHub to report the specified repository as private, and submits the envelope over standard input to `gh`. Each posted comment is read back exactly. The final receipt identifies the reverse-linked chain. Use `python3 itr.py fetch --repo OWNER/PRIVATE_REPO --issue 1 --comment RECEIPT_ID` to reconstruct and verify bytes. The `verify` command remains for ITR/1 envelopes.
-
-## Protocol v1
-
-```text
-ITR/1
-SHA256: <64 lowercase hexadecimal characters>
-BASE64: <standard padded Base64 of the original bytes>
-```
-
-The digest covers the original bytes before Base64 encoding. An empty payload uses an empty value after the `BASE64: ` prefix. A producer uses LF between the three lines and no trailing newline in the posted body. The file verifier accepts LF or CRLF and an optional terminal line ending. Decode line three and recompute SHA-256 over the decoded bytes to check the digest.
-
-## Security and operational limits
-
-- Review the original report for credentials, personal data, and internal information. `--reviewed` records your attestation. Anyone who can see the comment can decode its Base64.
-- SHA-256 detects payload corruption. Authorship and tamper resistance require a trusted digest or separate authentication, since someone who can edit the body can replace the digest as well.
-- Repository visibility is checked before posting. A concurrent visibility change can race that check, and a later change can reveal earlier comments. Confirm access and visibility independently before posting.
-- A timeout or failed verification can leave a comment behind. Inspect the issue before retrying. Automatic retries, redaction and incoming instruction execution are outside this implementation. The optional recovery command below reconciles ambiguous accepted posts but does not blindly retry them.
-
-## Repository and verification
-
-| Path | Purpose |
-| --- | --- |
-| `itr.py` | Standalone CLI and envelope protocol |
-| `test_itr.py` | Local regressions with mocked GitHub operations |
-| `examples/report.txt` | Synthetic report |
-| `LICENSE` | MIT terms and original copyright notice |
-
-The supplied archive passed 5 of 5 tests. The reviewed source passed 8 of 8 on Linux x86-64 with Python 3.12.16. Offline CLI packing and verification also passed. Historical Mac owner evidence: nine tests passed, a 93,021-byte synthetic multipart roundtrip matched exactly, and a 1,229-byte regression log was delivered with a verified receipt. Recovery-branch tests await Mac qualification. The repository includes no GitHub Actions workflows.
-
-## License
-
-[MIT](LICENSE).
-
-## ITR/2 recovery candidate
-
-`python3 itr.py recover REPORT --repo OWNER/PRIVATE_REPO --issue 1 --reviewed`
-
-Repeat the same command to reuse verified checkpoints. After an ambiguous POST, inspect the destination and add `--resume` to reconcile exactly one matching comment. Zero or multiple matches fail closed: no automatic resend. Preserve the private journal under ~/.itr/recovery; never delete it to bypass ambiguity. A local POSIX advisory lock excludes concurrent cooperating processes sharing that directory, not independent hosts. Identical bytes to the same destination intentionally share an identity. Input is limited to 64 MiB for this opt-in path. Journal contains payload material; protect it like the original report. Existing send/fetch and ITR/1 remain supported. No new wire version: optional transfer field is ignored by old readers. Recovery qualification is pending. SHA-256 is not authentication.
-
-## Integration contract
-
-Products should call ITR as an external CLI, pin an audited revision, capture with `run -- COMMAND` or `ingest`, preserve the real command exit status, review the exact report, and deliver to an explicitly configured private issue. Keep receipt ID, destination and expected digest with local evidence. Fetch into a temporary file and verify before consuming; never execute received content. JDX/MINER use research evidence; Sentienoesis uses dataset-independent experiment logs; OMNOMITY uses execution and independent QA evidence. No automatic publication or product-specific dependency. Integration adapters and unattended use remain unqualified.
-
-
-## Universal relay (v0.3 development candidate)
-
-Install from an audited checkout: `sh install.sh`. The launcher is created at ~/.local/bin/itr; add that directory to PATH if necessary. The installer refuses to replace a different existing launcher and does not change shell configuration. Keep the checkout in place. Python 3.10+ is required; GitHub destinations also require authenticated gh.
-
-```sh
-itr relay --source file:report.txt --destination file:report-copy.txt
-itr relay --source file:report.txt --destination 'github:OWNER/PRIVATE_REPO#1' --reviewed
-printf 'hello' | itr relay --source stdin: --destination file:hello.txt
-```
-
-File, stdin, verified private GitHub receipt and latest-capture sources are implemented; file, private GitHub issue and stdout destinations are implemented. Additional trusted adapters may be registered through itr_adapters.register_adapter by application code. The source contract returns a context-managed binary reader; the destination contract receives a private snapshot path, digest and options. Custom adapter code is trusted and responsible for its own authorization and output guarantees. No executable code is loaded from a URI. SSH, HTTP, clipboard and direct AI connectors are future adapters, not implemented; command output can be piped via stdin.
-
-The relay screens the exact private snapshot with heuristic credential rules; it does not guarantee detection of personal information, encoded secrets or every credential. Remote delivery requires review; use --expected-sha256 to bind a separately reviewed digest. Local destination creation refuses overwrite. Recovery uses a disk snapshot with 24,000-byte chunk reads; journal size grows with part count. There is no fixed 64 MiB payload ceiling in this path; disk capacity and service constraints still apply. Legacy commands remain available.
-
-### Authentication
-
-Use a securely provisioned owner-only key file (at least 32 random bytes). Never send the key through ITR. A trusted sender can authenticate an already verified ITR/2 receipt:
-
-```sh
-itr authenticate --repo OWNER/PRIVATE_REPO --issue 1 --comment RECEIPT_ID --key-file KEYFILE
-itr fetch --repo OWNER/PRIVATE_REPO --issue 1 --comment RECEIPT_ID --key-file KEYFILE --tag TRUSTED_TAG > recovered.txt
-```
-
-The tag is detached HMAC-SHA256 and binds the complete receipt, repo, issue and comment ID. Obtain it from the trusted sender; anyone with the shared key can produce tags. This is not a public-key signature. The authenticate command signs receipt metadata, not independently verified content; the sender must verify the intended receipt first. Authenticated fetch checks the same receipt used for full reconstruction before output. No secret keys are embedded or automatically distributed.
-
-### Optional cross-host coordination
-
-Use --remote-claim with relay or recover only in an explicitly private, designated repository where Actions are verified disabled and the caller has permission to create Git refs. The mechanism reserves refs/heads/itr-claims/TRANSFER_ID using atomic creation and a unique owner commit. It creates a persistent branch reference and does not modify main. There is no automatic release, force update or takeover; preserve the owning journal. Existing remote refs can prevent a new host from sending. All participating hosts must opt in and use independent journals. Uncoordinated clients, administrators, ref deletion and permission changes are outside the guarantee.
-
-See [architecture diagrams](docs/architecture.md), [qualification evidence](docs/qualification.md) and [release gates](docs/release-gates.md). v0.3 is a candidate, not a qualified release.
-
-### Deployment and qualification
-
-See [pinned application integration and native qualification](docs/deployment.md). The earlier Mac candidate passed 36 regression tests, four independently verified historical receipts, and two live interruption recovery experiments. The final security-hardening candidate adds capture directory ownership checks and three tests, plus an opt-in live contention harness. Linux and distinct-host qualification remain pending. Do not treat a development branch as a published qualified release.
-
-
-### Portable packaging (candidate)
-
-Build a single Python archive from the audited checkout:
-
-```sh
-python3 build.py itr.pyz
-python3 itr.pyz relay --source file:report.txt --destination stdout:
-```
-
-On Windows with Python installed use `py -3 itr.pyz relay ...` (or the appropriate Python executable). The same archive contains the platform-independent CLI and protocol plus isolated OS security adapters. No shell installer is required. The POSIX launcher remains optional. Python 3.10+ is required; GitHub operations require gh. Windows uses a native PowerShell ACL check and msvcrt byte-range locking; if privacy cannot be established it refuses private operations. Directory fsync guarantees are POSIX-specific; Windows uses file flush and replace. Native Windows qualification is pending, and arbitrary OS support is not claimed.
-
-Additional relay examples:
-
-```sh
-itr relay --source last: --destination 'github:OWNER/PRIVATE_REPO#1' --reviewed
-itr relay --source 'github:OWNER/PRIVATE_REPO#1@RECEIPT_ID' --destination file:recovered.txt
+brew install hritik-vashishth/itr/itr
 itr relay --source file:report.txt --destination stdout:
 ```
 
-Stdout emits only payload bytes on success; the digest diagnostic goes to stderr. The GitHub source performs integrity verification before handing data to the next adapter; an externally trusted expected digest or authenticated fetch is necessary for authenticated origin. The source adapter does not automatically trust remote content. All remote destinations require explicit review. Never pipe retrieved content into an interpreter.
+Already installed? Run `brew update && brew upgrade itr`. That's it for local relay. Run the command from any project directory containing your report. GitHub delivery additionally requires an authenticated `gh` CLI and an authorized private repository.
 
-See [portability and adapter boundaries](docs/portability.md).
+## Persistent request relay (macOS)
+
+For a long-running build, experiment or research laboratory, enable ITR once and designate the command to observe. An authorized assistant can then post a snapshot request to the configured private issue. No clipboard transfer, repeated terminal interaction or per-request confirmation is needed.
+
+```sh
+gh auth login --hostname github.com
+itr watch install --repo OWNER/PRIVATE_REPO --issue 1 --consent
+itr watch capture -- python3 -m unittest -v
+```
+
+The local GitHub account ID and login, repository and issue are pinned at installation. The service accepts only the exact two-line comment:
+
+```text
+ITR/REQUEST 1
+snapshot
+```
+
+An assistant with authorized access can post this comment and read the correlated ITR/2 receipt. A chat shortcut such as **ITR** is a convention implemented by that assistant, not a universal ChatGPT or third-party API.
+
+```mermaid
+flowchart TD
+    A["Authorized requester"] --> Q["Private GitHub issue · exact request"]
+    Q --> L["macOS LaunchAgent · request validation"]
+    C["Explicitly designated local command"] --> S["Private bounded capture"]
+    L --> S
+    S --> V["Credential screening + durable claim"]
+    V --> R["ITR/2 verified receipt"]
+    R --> A
+    classDef request fill:#142f56,stroke:#60a5fa,color:#eff6ff,stroke-width:2px
+    classDef local fill:#30204f,stroke:#a78bfa,color:#faf5ff,stroke-width:2px
+    classDef delivery fill:#103e35,stroke:#34d399,color:#ecfdf5,stroke-width:2px
+    class A,Q request
+    class L,C,S local
+    class V,R delivery
+```
+
+- The latest designated capture is available during execution and after completion, including the exit status. The snapshot is a bounded UTF-8 tail (up to about 23 KiB), not a complete terminal archive.
+- No remote command execution, arbitrary file reads, global shell history or clipboard access. Older output that was never captured cannot be recovered. One capture at a time; a new capture replaces the old one.
+- Requests expire after five minutes; edited, wrong-account and replayed requests are rejected. The listener polls approximately every ten seconds, subject to network and process availability.
+- Consent applies only to the designated capture. Secret-pattern screening is heuristic, not comprehensive DLP. Never capture sensitive customer or credential-bearing commands.
+- Use `itr watch status` to inspect state and `itr watch uninstall` to remove the listener. On a Homebrew upgrade, an existing listener may reference an older versioned executable; stop it before upgrading and reinstall it afterward. A source-installed listener does not automatically migrate to Homebrew.
+
+See [request protocol and lifecycle](docs/request-relay.md).
+
+## One interface. Independent components.
+
+```mermaid
+flowchart LR
+    subgraph SRC["SOURCE"]
+        direction TB
+        F["File"]
+        I["Stdin"]
+        L["Last capture"]
+        G["GitHub receipt"]
+    end
+    subgraph CORE["ITR"]
+        direction TB
+        S["Private snapshot"]
+        V["SHA-256 verification"]
+        R["Credential screening"]
+        S --> V --> R
+    end
+    subgraph DST["DESTINATION"]
+        direction TB
+        O["File"]
+        T["Stdout"]
+        H["Private GitHub issue"]
+    end
+    F --> S
+    I --> S
+    L --> S
+    G --> S
+    R --> O
+    R --> T
+    R --> H
+    classDef source fill:#0c3545,stroke:#22d3ee,color:#ecfeff,stroke-width:2px
+    classDef core fill:#30204f,stroke:#a78bfa,color:#faf5ff,stroke-width:2px
+    classDef destination fill:#103e35,stroke:#34d399,color:#ecfdf5,stroke-width:2px
+    style SRC fill:#101d28,stroke:#0e7490,color:#cffafe
+    style CORE fill:#1d152e,stroke:#7c3aed,color:#ede9fe
+    style DST fill:#102820,stroke:#059669,color:#d1fae5
+    class F,I,L,G source
+    class S,V,R core
+    class O,T,H destination
+```
+
+Four built-in sources. Three built-in destinations. Trusted custom adapters can extend both interfaces without changing the CLI contract. GitHub delivery adds adaptive compression, multipart verification, persistent recovery and optional receipt authentication.
+
+## Evolution · December 4–5, 2026
+
+The original problem was repeated copying between an editor, terminal and conversation. Each subsequent version addressed a real limitation of the previous one.
+
+```mermaid
+flowchart LR
+    A["v0.1<br/>Inspectable envelope"] --> B["v0.2<br/>Streaming transport"]
+    B --> C["Recovery<br/>Durable checkpoints"]
+    C --> D["v0.3<br/>Modular relay"]
+    D --> E["RC1<br/>Homebrew"]
+    E --> F["v0.4 RC1<br/>Request relay"]
+    classDef early fill:#263244,stroke:#94a3b8,color:#f1f5f9,stroke-width:2px
+    classDef transport fill:#142f56,stroke:#60a5fa,color:#eff6ff,stroke-width:2px
+    classDef recovery fill:#493115,stroke:#fbbf24,color:#fffbeb,stroke-width:2px
+    classDef modular fill:#30204f,stroke:#a78bfa,color:#faf5ff,stroke-width:2px
+    classDef shipped fill:#103e35,stroke:#34d399,color:#ecfdf5,stroke-width:2px
+    class A early
+    class B transport
+    class C recovery
+    class D modular
+    class E,F shipped
+```
+
+| Original ITR | Universal ITR today |
+| :--- | :--- |
+| Manual report handoff | Unified source / destination CLI |
+| Single text envelope | Multipart delivery and adaptive compression |
+| Manual retry | Journaled recovery and deduplication |
+| Payload digest | Per-part and whole-payload verification, optional HMAC |
+| Project-specific workflow | Independent, extensible adapters |
+| Local checkout | Portable archive + Homebrew |
+| 5 passing tests | 46-test v0.3 qualification; v0.4 adds request tests |
+| Manual initiation | Opt-in persistent snapshot requests on macOS |
+
+## Evidence, not promises
+
+| Qualification | Result |
+| :--- | :--- |
+| macOS ARM64 | **46 / 46 passed** · 1.293 s |
+| Linux x86-64 | **46 / 46 passed** · 6.700 s |
+| Homebrew on macOS | **Installed + smoke tested** (owner-confirmed) |
+| Live GitHub recovery (earlier Mac revision) | **2 / 2 passed** |
+| Historical receipt reconstruction (earlier Mac revision) | **4 / 4 passed** |
+| Windows | Experimental |
+| Live distinct-host coordination | Pending |
+| v0.4 macOS request relay | **2 live request-response cycles independently digest-checked** |
+| v0.4 Linux / packaged LaunchAgent | Pending separate qualification |
+
+```mermaid
+flowchart LR
+    A["5"] --> B["9"] --> C["17"] --> D["36"] --> E["46"]
+    E --> M["macOS: PASS"]
+    E --> L["Linux: PASS"]
+    classDef progress fill:#263244,stroke:#94a3b8,color:#f1f5f9,stroke-width:2px
+    class A,B,C,D,E progress
+    classDef done fill:#103e35,stroke:#34d399,color:#ecfdf5,stroke-width:2px
+    class M,L done
+```
+
+Historical suite sizes, not cumulative unique tests. The v0.4 owner installation ran its regression suite before enabling the listener; exact suite count/timing were not separately relayed. Both live request-response cycles delivered request-correlated MINER snapshots (2,720 and 23,609 bytes); the assistant independently recomputed matching SHA-256 digests. These observations qualify the tested source workflow only, not the Homebrew-packaged LaunchAgent or unrestricted historical terminal capture. macOS and Linux ran the same frozen 46-test source revision, `6f5f2bec0b2045abd02b12ba63f431129018c735`. Linux Homebrew-specific installation remains untested.
+
+## Everyday commands
+
+| Task | Command |
+| :--- | :--- |
+| Copy a file without overwriting | `itr relay --source file:report.txt --destination file:copy.txt` |
+| Pipe application output | `printf 'hello' \| itr relay --source stdin: --destination stdout:` |
+| Capture a command | `itr run -- python3 -m unittest -v` |
+| Send reviewed captured output | `itr relay --source last: --destination 'github:OWNER/REPO#1' --reviewed` |
+| Install persistent request listener (macOS) | `itr watch install --repo OWNER/PRIVATE_REPO --issue 1 --consent` |
+| Designate a command for live observation | `itr watch capture -- python3 -m unittest -v` |
+| Retrieve a verified receipt | `itr relay --source 'github:OWNER/REPO#1@RECEIPT_ID' --destination file:report.txt` |
+
+For remote delivery, install GitHub CLI if needed and authenticate using `gh auth login`. Review reports before sending, or explicitly consent to scoped automatic delivery through the request listener.
+
+## Design principles
+
+**Integrity first. Security by design. Modularity by architecture. Simplicity for the user.**
+
+ITR never requires a specific project or AI system. Credential screening is heuristic, not comprehensive data-loss prevention. SHA-256 does not prove authorship; HMAC authentication requires a securely shared key. GitHub recovery is scoped to cooperating clients and durable journals. Windows and remote reservation features are experimental.
+
+## Documentation
+
+| Reference | Details |
+| :--- | :--- |
+| [Request relay](docs/request-relay.md) | Persistent service, consent, request protocol and limitations |
+| [v0.4 RC1 qualification](docs/release-v0.4.0-rc1.md) | Tested source revision and observed live evidence |
+| [Release notes](https://github.com/Hritik-Vashishth/ITR/blob/itr-v0.3-independence/docs/release-v0.3.0-rc1.md) | Published scope and pinned revision |
+| [Relay guide](https://github.com/Hritik-Vashishth/ITR/blob/itr-v0.3-independence/docs/relay-guide.md) | CLI, protocol, authentication and recovery |
+| [Architecture](https://github.com/Hritik-Vashishth/ITR/blob/itr-v0.3-independence/docs/architecture.md) | Detailed flowcharts and state model |
+| [Portability](https://github.com/Hritik-Vashishth/ITR/blob/itr-v0.3-independence/docs/portability.md) | Platform and adapter contracts |
+| [Qualification](https://github.com/Hritik-Vashishth/ITR/blob/itr-v0.3-independence/docs/qualification.md) | Historical test evidence |
+| [Deployment](https://github.com/Hritik-Vashishth/ITR/blob/itr-v0.3-independence/docs/deployment.md) | Optional integration into existing software |
+
+Alternative installation: download the [v0.4 RC1 tested source](https://github.com/Hritik-Vashishth/ITR/archive/398e2f7177d8dbb0ef487f6511d0579606df6b8f.zip), extract, then run `python3 build.py itr.pyz`. Python 3.10+ is intended; not all runtime versions have been qualified.
+
+MIT licensed.
