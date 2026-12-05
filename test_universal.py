@@ -77,6 +77,7 @@ class UniversalTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 s.verify(repo, issue, cid, body, secret, tag)
 
+    @unittest.skipUnless(os.name == 'posix', 'POSIX-specific security or installer test')
     def test_key_permissions(self):
         p = self.root / "key"
         p.write_bytes(b"k" * 32)
@@ -86,6 +87,7 @@ class UniversalTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             s.read_key(p)
 
+    @unittest.skipUnless(os.name == 'posix', 'POSIX-specific security or installer test')
     def test_key_symlink(self):
         p = self.root / "key"
         p.write_bytes(b"k" * 32)
@@ -171,6 +173,7 @@ class UniversalTests(unittest.TestCase):
             with patch.object(sys, "argv", ["itr", "verify-auth", *base, "--tag", "0"*64]):
                 self.assertEqual(itr.main(), 1)
 
+    @unittest.skipUnless(os.name == 'posix', 'POSIX-specific security or installer test')
     def test_installer_idempotent(self):
         home = self.root / "home"
         home.mkdir()
@@ -198,6 +201,7 @@ class UniversalTests(unittest.TestCase):
         with self.assertRaises((ValueError, OSError)):
             v.private_directory(p)
 
+    @unittest.skipUnless(os.name == 'posix', 'POSIX-specific security or installer test')
     def test_private_directory_rejects_symlink(self):
         p = self.root / "actual"
         p.mkdir(mode=0o700)
@@ -206,6 +210,7 @@ class UniversalTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             v.private_directory(link)
 
+    @unittest.skipUnless(os.name == 'posix', 'POSIX-specific security or installer test')
     def test_private_directory_rejects_other_owner(self):
         from types import SimpleNamespace
         import stat
@@ -214,3 +219,63 @@ class UniversalTests(unittest.TestCase):
         with patch.object(Path, "lstat", return_value=SimpleNamespace(st_mode=stat.S_IFDIR | 0o700, st_uid=os.getuid()+1)):
             with self.assertRaises(ValueError):
                 v.private_directory(p)
+
+    def test_stdout_exact(self):
+        out = io.BytesIO()
+        data = bytes(range(256))*100
+        a.relay("stdin:", "stdout:", io.BytesIO(data), directory=self.journal, stdout=out)
+        self.assertEqual(out.getvalue(), data)
+
+    def test_verified_github_source(self):
+        data = b"verified payload"
+        def retrieve(repo, issue, cid, out):
+            self.assertEqual((repo, issue, cid), ("a/b", 1, 9))
+            out.write(data)
+        with patch.object(v, "retrieve", side_effect=retrieve), patch.object(v, "private_directory", return_value=self.root):
+            a.relay("github:a/b#1@9", "file:" + str(self.root / "out"), io.BytesIO(), directory=self.journal)
+        self.assertEqual((self.root / "out").read_bytes(), data)
+
+    def test_github_source_rejects_failed_reconstruction(self):
+        def retrieve(repo, issue, cid, out):
+            out.write(b"partial")
+            raise ValueError("corrupt")
+        with patch.object(v, "retrieve", side_effect=retrieve), patch.object(v, "private_directory", return_value=self.root):
+            with self.assertRaises(ValueError):
+                a.relay("github:a/b#1@9", "file:" + str(self.root / "out"), io.BytesIO(), directory=self.journal)
+        self.assertFalse((self.root / "out").exists())
+
+    def test_last_source(self):
+        v.ingest(io.BytesIO(b"capture"), self.journal)
+        a.relay("last:" + str(self.journal), "file:" + str(self.root / "out"), io.BytesIO(), directory=self.journal)
+        self.assertEqual((self.root / "out").read_bytes(), b"capture")
+
+    def test_adapter_registration(self):
+        name = "test-adapter"
+        try:
+            a.register_adapter(a.SOURCES, name, a.stdin_source)
+            self.assertIs(a.resolve(name + ":", a.SOURCES)[0], a.stdin_source)
+            with self.assertRaises(ValueError):
+                a.register_adapter(a.SOURCES, name, a.file_source)
+        finally:
+            a.SOURCES.pop(name, None)
+
+    def test_portable_archive(self):
+        import build
+        archive = build.build(self.root / "itr.pyz")
+        with self.assertRaises(FileExistsError):
+            build.build(archive)
+        result = subprocess.run([sys.executable, str(archive), "relay", "--source", "stdin:",
+            "--destination", "stdout:", "--directory", str(self.journal)], input=b"hello",
+            capture_output=True, check=True)
+        self.assertEqual(result.stdout, b"hello")
+        self.assertIn(b"VERIFIED SHA256", result.stderr)
+
+    def test_platform_lock(self):
+        import itr_platform as platform
+        path = self.root / "lock"
+        with platform.exclusive_lock(path):
+            with self.assertRaises(BlockingIOError):
+                with platform.exclusive_lock(path):
+                    self.fail("second lock acquired")
+        with platform.exclusive_lock(path):
+            pass
