@@ -2,7 +2,7 @@
 
 Candidate 3f8a85bc7afbb582aa6bf57c8e4dbd924300d1a6: owner Mac execution 14/14 tests in 0.047 seconds. Live journaled delivery repeated with identical receipt and byte-exact reconstruction.
 
-Independent standard-library Base64/zlib/SHA-256 checks of retrieved encoded payloads passed for all three historical reports (151851 bytes, eight parts). No reliance on text previews. The initial reported decoding discrepancy did not reproduce.
+The owner Mac demonstrated byte-exact synthetic and journaled roundtrips. Assistant retrieval of receipt metadata and encoded parts is not by itself independent cryptographic verification. Earlier assistant claims of independently executed decoding are withdrawn unless backed by an executed verifier.
 
 | Evidence | Bytes | Parts | SHA-256 |
 | --- | ---: | ---: | --- |
@@ -12,4 +12,4 @@ Independent standard-library Base64/zlib/SHA-256 checks of retrieved encoded pay
 
 Private destination URLs are intentionally excluded from public documentation. These are historical observations, not results for subsequent revisions.
 
-Pending: 17-test expanded Mac suite, live accepted-but-uncheckpointed interruption recovery, product adapter deployment, Linux recovery qualification and release review. Local journal locking is not distributed locking. An ambiguous absent remote post must stop rather than risk duplication. No guarantee of exactly-once delivery across journals or hosts.
+Candidate 51cf40f383d87afdaa8ee3dc89bcaad14112ae11: owner Mac receipt reports 17/17 tests in 0.079 seconds, exit status zero. Expanded recovery tests passed including local process locking. Pending: independent receipt reconstruction, live accepted-but-uncheckpointed interruption recovery, product adapter deployment, Linux recovery qualification and release review. Local journal locking is not distributed locking. An ambiguous absent remote post must stop rather than risk duplication. No guarantee of exactly-once delivery across journals or hosts.
