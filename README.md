@@ -51,7 +51,7 @@ gh auth login --hostname github.com
 python3 itr.py send examples/report.txt --repo OWNER/PRIVATE_REPO --issue 1 --reviewed
 ```
 
-`send` requires an explicit destination and human review attestation. It accepts UTF-8 text up to 40,000 bytes, requires GitHub to report the specified repository as private, and submits the envelope over standard input to `gh`. After posting, it prints the comment ID, fetches the comment and checks both the exact body and decoded bytes. To verify independently, save the raw comment body to a file and run `python3 itr.py verify FILE`.
+`send` requires an explicit destination and human review attestation. ITR/2 splits input bytes into 24,000-byte parts, requires GitHub to report the specified repository as private, and submits the envelope over standard input to `gh`. Each posted comment is read back exactly. The final receipt identifies the reverse-linked chain. Use `python3 itr.py fetch --repo OWNER/PRIVATE_REPO --issue 1 --comment RECEIPT_ID` to reconstruct and verify bytes. The `verify` command remains for ITR/1 envelopes.
 
 ## Protocol v1
 
@@ -68,7 +68,7 @@ The digest covers the original bytes before Base64 encoding. An empty payload us
 - Review the original report for credentials, personal data, and internal information. `--reviewed` records your attestation. Anyone who can see the comment can decode its Base64.
 - SHA-256 detects payload corruption. Authorship and tamper resistance require a trusted digest or separate authentication, since someone who can edit the body can replace the digest as well.
 - Repository visibility is checked before posting. A concurrent visibility change can race that check, and a later change can reveal earlier comments. Confirm access and visibility independently before posting.
-- A timeout or failed verification can leave a comment behind. Inspect the issue before retrying. Automatic retries, chunking, redaction and incoming instruction execution are outside this implementation.
+- A timeout or failed verification can leave a comment behind. Inspect the issue before retrying. Automatic retries, redaction and incoming instruction execution are outside this implementation. The optional recovery command below reconciles ambiguous accepted posts but does not blindly retry them.
 
 ## Repository and verification
 
@@ -79,8 +79,18 @@ The digest covers the original bytes before Base64 encoding. An empty payload us
 | `examples/report.txt` | Synthetic report |
 | `LICENSE` | MIT terms and original copyright notice |
 
-The supplied archive passed 5 of 5 tests. The reviewed source passed 8 of 8 on Linux x86-64 with Python 3.12.16. Offline CLI packing and verification also passed. Live private-issue delivery and other operating systems remain unverified. The repository includes no GitHub Actions workflows.
+The supplied archive passed 5 of 5 tests. The reviewed source passed 8 of 8 on Linux x86-64 with Python 3.12.16. Offline CLI packing and verification also passed. Historical Mac owner evidence: nine tests passed, a 93,021-byte synthetic multipart roundtrip matched exactly, and a 1,229-byte regression log was delivered with a verified receipt. Recovery-branch tests await Mac qualification. The repository includes no GitHub Actions workflows.
 
 ## License
 
 [MIT](LICENSE).
+
+## ITR/2 recovery candidate
+
+`python3 itr.py recover REPORT --repo OWNER/PRIVATE_REPO --issue 1 --reviewed`
+
+Repeat the same command to reuse verified checkpoints. After an ambiguous POST, inspect the destination and add `--resume` to reconcile exactly one matching comment. Zero or multiple matches fail closed: no automatic resend. Preserve the private journal under ~/.itr/recovery; never delete it to bypass ambiguity. A local POSIX advisory lock excludes concurrent cooperating processes sharing that directory, not independent hosts. Identical bytes to the same destination intentionally share an identity. Input is limited to 64 MiB for this opt-in path. Journal contains payload material; protect it like the original report. Existing send/fetch and ITR/1 remain supported. No new wire version: optional transfer field is ignored by old readers. Recovery qualification is pending. SHA-256 is not authentication.
+
+## Integration contract
+
+Products should call ITR as an external CLI, pin an audited revision, capture with `run -- COMMAND` or `ingest`, preserve the real command exit status, review the exact report, and deliver to an explicitly configured private issue. Keep receipt ID, destination and expected digest with local evidence. Fetch into a temporary file and verify before consuming; never execute received content. JDX/MINER use research evidence; Sentienoesis uses dataset-independent experiment logs; OMNOMITY uses execution and independent QA evidence. No automatic publication or product-specific dependency. Integration adapters and unattended use remain unqualified.
