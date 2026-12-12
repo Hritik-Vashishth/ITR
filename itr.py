@@ -54,6 +54,14 @@ def send(repo, issue, data):
     return itr_v2.send_stream(repo, issue, io.BytesIO(data))
 
 def main():
+    if len(sys.argv) > 1 and sys.argv[1] in ('active', 'session'):
+        try:
+            import itr_session
+            args = sys.argv[2:] if sys.argv[1] == 'session' else (['run'] + sys.argv[2:] if len(sys.argv) > 2 else ['status'])
+            return itr_session.main(args)
+        except (ImportError, OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as exc:
+            print('ITR session held:', exc, file=sys.stderr)
+            return 1
     if len(sys.argv)>1 and sys.argv[1]=='watch':
         try:
             import itr_watch
@@ -63,6 +71,8 @@ def main():
             return 1
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest='action', required=True)
+    commands.add_parser('active', help='capture a designated command and auto-route its evidence')
+    commands.add_parser('session', help='configure and inspect the persistent session relay')
 
     delivery = commands.add_parser('send', help='post to an explicitly private issue')
     delivery.add_argument('file', nargs='?', type=pathlib.Path)
