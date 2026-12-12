@@ -44,9 +44,11 @@ def deliver(repo, issue, source, directory, resume=False, *, screen=False, remot
         total = 0
         with Path(source).open("rb") as original:
             while chunk := original.read(v2.CHUNK):
+                total += len(chunk)
+                if total > v2.MAX_BYTES:
+                    raise ValueError('transfer exceeds byte limit')
                 snapshot.write(chunk)
                 full.update(chunk)
-                total += len(chunk)
         if not total:
             raise ValueError("empty recovery payload")
         if expected_sha256 is not None and full.hexdigest() != expected_sha256:
@@ -72,6 +74,11 @@ def deliver_snapshot(repo, issue, snapshot, directory, identity, resume, remote_
         if state.get("identity", identity) != identity:
             raise ValueError("journal identity mismatch")
         state["identity"] = identity
+        # Existing journals must reproduce exact RC2 comment bodies.
+        policy = state.get("encoding_policy", "legacy-preview-v1" if path.exists() else "compact-v1")
+        if policy not in v2.transport.POLICIES:
+            raise ValueError("unknown journal encoding policy")
+        state["encoding_policy"] = policy
         if path.exists() and state.get("remote_claim", False) != remote_claim:
             raise ValueError("cannot change remote claim policy of existing transfer")
         state["remote_claim"] = remote_claim
@@ -83,6 +90,8 @@ def deliver_snapshot(repo, issue, snapshot, directory, identity, resume, remote_
             itr_claim.ensure(repo, identity, state["claim_owner"], state.get("claim_confirmed", False))
             state["claim_confirmed"] = True
             save(path, state)
+        # Pin serialization before first remote effect.
+        save(path, state)
         def emit(body, index):
             ids = state["ids"]
             if index < len(ids):
@@ -107,4 +116,4 @@ def deliver_snapshot(repo, issue, snapshot, directory, identity, resume, remote_
             save(path, state)
             return cid
         return v2.send_stream(repo, issue, snapshot,
-                              emit=emit, transfer=identity)
+                              emit=emit, transfer=identity, policy=policy)

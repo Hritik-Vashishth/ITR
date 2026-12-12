@@ -10,22 +10,16 @@ import sys
 import tempfile
 import zlib
 
-CHUNK = 24000
+import itr_transport as transport
+
+CHUNK = transport.CHUNK
+MAX_BYTES = transport.MAX_BYTES
 
 def sha(data):
     return hashlib.sha256(data).hexdigest()
 
-def encode(kind, fields):
-    return "ITR/2 " + kind + "\n" + json.dumps(fields, sort_keys=True, separators=(",", ":"))
-
-def decode(body, kind):
-    header, raw = body.split("\n", 1)
-    if header != "ITR/2 " + kind:
-        raise ValueError("unexpected ITR record type")
-    fields = json.loads(raw)
-    if not isinstance(fields, dict):
-        raise ValueError("invalid record")
-    return fields
+encode = transport.encode
+decode = transport.decode
 
 def post(repo, issue, body):
     from itr import gh, destination
@@ -54,108 +48,22 @@ def read(repo, issue, cid):
         raise ValueError("comment belongs to another issue")
     return result["body"]
 
-def send_stream(repo, issue, stream, emit=None, transfer=None):
+def send_stream(repo, issue, stream, emit=None, transfer=None, policy='compact-v1'):
+    import itr_security
     if emit is None:
         emit = lambda body, index: post(repo, issue, body)
-    # Each part is independently checked. Only the final receipt marks completion.
-    full = hashlib.sha256()
-    previous = None
-    count = total = 0
-    while True:
-        data = stream.read(CHUNK)
-        if not data:
-            break
-        count += 1
-        total += len(data)
-        full.update(data)
-        fields = {"index": count, "previous": previous,
-            "sha256": sha(data), "base64": base64.b64encode(data).decode("ascii")}
-        if transfer is not None:
-            fields["transfer"] = transfer
-        compressed = zlib.compress(data, 6)
-        if len(compressed) < len(data):
-            fields["codec"] = "zlib"
-            fields["base64"] = base64.b64encode(compressed).decode("ascii")
-        # Optional readable copy for consumers that cannot run a decoder.
-        # Base64 is always authoritative; omit the copy if it would exceed the budget.
-        fields["text_preview"] = data.decode("utf-8", errors="replace")
-        body = encode("PART", fields)
-        if len(body) > 60000:
-            del fields["text_preview"]
-            body = encode("PART", fields)
-        previous = emit(body, count - 1)
-    if not count:
-        raise ValueError("empty report; capture output before sending")
-    fields = {"parts": count, "bytes": total, "sha256": full.hexdigest(), "last": previous}
-    if transfer is not None:
-        fields["transfer"] = transfer
-    receipt = encode("RECEIPT", fields)
-    cid = emit(receipt, count)
+    cid, digest = transport.send(repo, issue, stream, emit, transfer, policy, screen=itr_security.screen)
     print("Receipt:", f"https://github.com/{repo}/issues/{issue}#issuecomment-{cid}")
-    print("VERIFIED SHA256:", full.hexdigest())
+    print("VERIFIED SHA256:", digest)
     return cid
+
 
 def retrieve(repo, issue, cid, output, *, receipt_check=None):
     from itr import destination, unpack
     destination(repo, issue)
-    body = read(repo, issue, cid)
-    if body.startswith("ITR/1\n"):
-        if receipt_check is not None:
-            raise ValueError("authenticated retrieval requires an ITR/2 receipt")
-        output.write(unpack(body))
-        return
-    receipt = decode(body, "RECEIPT")
-    if receipt_check is not None:
-        receipt_check(receipt)
-    count, total, previous = receipt["parts"], receipt["bytes"], receipt["last"]
-    if type(count) is not int or count < 1 or type(total) is not int or total < 1:
-        raise ValueError("invalid receipt")
-    if not (count - 1) * CHUNK < total <= count * CHUNK:
-        raise ValueError("invalid receipt length")
-    transfer = receipt.get("transfer")
-    if transfer is not None:
-        expected_transfer = sha(json.dumps([repo.lower(), issue, receipt["sha256"]]).encode())
-        if transfer != expected_transfer:
-            raise ValueError("receipt transfer identity mismatch")
-    # Reverse chain permits bounded comment sizes without a growing ID manifest.
-    # Use disk-backed temporary storage and publish nothing until fully verified.
     staging = private_directory('~/.itr/recovery') if os.name == 'nt' else None
-    with tempfile.TemporaryFile(dir=staging) as tmp:
-        for index in range(count, 0, -1):
-            part = decode(read(repo, issue, previous), "PART")
-            if part.get("transfer") != transfer:
-                raise ValueError("part transfer identity mismatch")
-            if type(part["index"]) is not int or part["index"] != index:
-                raise ValueError("part order mismatch")
-            data = base64.b64decode(part["base64"], validate=True)
-            expected = total - (count - 1) * CHUNK if index == count else CHUNK
-            codec = part.get("codec", "raw")
-            if codec == "zlib":
-                decoder = zlib.decompressobj()
-                try:
-                    data = decoder.decompress(data, expected + 1)
-                except zlib.error as exc:
-                    raise ValueError("invalid compressed part") from exc
-                if not decoder.eof or decoder.unused_data or decoder.unconsumed_tail:
-                    raise ValueError("invalid compressed part")
-            elif codec != "raw":
-                raise ValueError("unsupported codec")
-            if len(data) != expected or sha(data) != part["sha256"]:
-                raise ValueError("part integrity mismatch")
-            tmp.seek((index - 1) * CHUNK)
-            tmp.write(data)
-            previous = part["previous"]
-        if previous is not None:
-            raise ValueError("unexpected chain predecessor")
-        tmp.seek(0)
-        full = hashlib.sha256()
-        while data := tmp.read(CHUNK):
-            full.update(data)
-        if full.hexdigest() != receipt["sha256"]:
-            raise ValueError("report integrity mismatch")
-        tmp.seek(0)
-        while data := tmp.read(CHUNK):
-            output.write(data)
+    return transport.retrieve(repo, issue, cid, output, read, unpack, receipt_check=receipt_check, staging=staging)
+
 
 def private_directory(directory):
     directory = Path(directory).expanduser()

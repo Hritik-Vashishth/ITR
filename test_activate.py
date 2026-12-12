@@ -94,7 +94,7 @@ class ActivationTests(unittest.TestCase):
     def test_cd_quoted_spaces(self):
         p=self.root/'with space';p.mkdir()
         self.console(['cd "'+str(p)+'"',':project beta','pwd','Disable_ITR'])
-        self.assertEqual(self.calls,[('beta',str(p)+'\n',0)])
+        self.assertEqual(self.calls,[('beta',str(p.resolve())+'\n',0)])
 
 
 if __name__ == '__main__': unittest.main(verbosity=2)

@@ -92,11 +92,11 @@ class Transport(unittest.TestCase):
         with self.assertRaises(ValueError):self.make(b'')
 
     def test_part_hash(self):
-        r,c=self.make(b'a'*48001)
+        r,c,_=self.make(b'a'*48001)
         self.mutate(r,1,'PART',lambda p:p.update(sha256='0'*64));self.reject(r,c)
 
     def test_final_hash(self):
-        r,c=self.make(b'a'*48001)
+        r,c,_=self.make(b'a'*48001)
         # Keep transfer consistent with the deliberately wrong final hash.
         s='0'*64;t=sha(json.dumps([REPO,ISSUE,s]).encode())
         self.mutate(r,c,'RECEIPT',lambda p:p.update(sha256=s,transfer=t))
@@ -104,58 +104,58 @@ class Transport(unittest.TestCase):
         self.reject(r,c)
 
     def test_transfer_mismatch(self):
-        r,c=self.make(b'a'*48001)
+        r,c,_=self.make(b'a'*48001)
         self.mutate(r,1,'PART',lambda p:p.update(transfer='0'*64));self.reject(r,c)
 
     def test_missing_part(self):
-        r,c=self.make(b'a'*48001);del r[1];self.reject(r,c)
+        r,c,_=self.make(b'a'*48001);del r[1];self.reject(r,c)
 
     def test_wrong_order(self):
-        r,c=self.make(b'a'*48001)
+        r,c,_=self.make(b'a'*48001)
         self.mutate(r,1,'PART',lambda p:p.update(index=2));self.reject(r,c)
 
     def test_loop(self):
-        r,c=self.make(b'a'*48001)
+        r,c,_=self.make(b'a'*48001)
         self.mutate(r,2,'PART',lambda p:p.update(previous=2));self.reject(r,c)
 
     def test_extra_predecessor(self):
-        r,c=self.make(b'a'*48001)
+        r,c,_=self.make(b'a'*48001)
         self.mutate(r,1,'PART',lambda p:p.update(previous=999));self.reject(r,c)
 
     def test_invalid_base64(self):
-        r,c=self.make(b'a'*48001)
+        r,c,_=self.make(b'a'*48001)
         self.mutate(r,1,'PART',lambda p:p.update(base64='not!base64'));self.reject(r,c)
 
     def test_unknown_codec(self):
-        r,c=self.make(b'a'*48001)
+        r,c,_=self.make(b'a'*48001)
         self.mutate(r,1,'PART',lambda p:p.update(codec='unknown'));self.reject(r,c)
 
     def test_truncated_zlib(self):
-        r,c=self.make(b'a'*48001)
+        r,c,_=self.make(b'a'*48001)
         self.mutate(r,1,'PART',lambda p:p.update(base64=base64.b64encode(base64.b64decode(p['base64'])[:-2]).decode()))
         self.reject(r,c)
 
     def test_trailing_bytes(self):
-        r,c=self.make(b'a'*48001)
+        r,c,_=self.make(b'a'*48001)
         self.mutate(r,1,'PART',lambda p:p.update(base64=base64.b64encode(base64.b64decode(p['base64'])+b'extra').decode()))
         self.reject(r,c)
 
     def test_bounded_expansion(self):
-        r,c=self.make(b'a'*48001)
+        r,c,_=self.make(b'a'*48001)
         # Small benign expansion fixture; no high-resource decompression.
         self.mutate(r,1,'PART',lambda p:p.update(base64=base64.b64encode(zlib.compress(b'a'*48000)).decode()))
         self.reject(r,c)
 
     def test_receipt_length(self):
-        r,c=self.make(b'a'*48001)
+        r,c,_=self.make(b'a'*48001)
         self.mutate(r,c,'RECEIPT',lambda p:p.update(bytes=1));self.reject(r,c)
 
     def test_bool_index(self):
-        r,c=self.make(b'a'*48001)
+        r,c,_=self.make(b'a'*48001)
         self.mutate(r,1,'PART',lambda p:p.update(index=True));self.reject(r,c)
 
     def test_hmac_location_binding(self):
-        r,c=self.make(b'a'*48001)
+        r,c,_=self.make(b'a'*48001)
         receipt=v.decode(r[c],'RECEIPT'); key=b'local synthetic fixture key only'*2
         tag=sec.authenticate(REPO,ISSUE,c,receipt,key)
         self.assertTrue(sec.verify(REPO,ISSUE,c,receipt,key,tag))

@@ -104,8 +104,13 @@ def relay(source, destination, stdin, **options):
     with tempfile.TemporaryDirectory(dir=root) as directory:
         path = Path(directory) / "snapshot"
         full = hashlib.sha256()
+        total = 0
+        from itr_v2 import MAX_BYTES
         with reader(source_value, stdin) as src, path.open("xb") as out:
             while chunk := src.read(24000):
+                total += len(chunk)
+                if writer is github_destination and total > MAX_BYTES:
+                    raise ValueError("transfer exceeds byte limit")
                 full.update(chunk)
                 out.write(chunk)
         digest = full.hexdigest()

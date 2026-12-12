@@ -4,6 +4,8 @@ import base64
 import contextlib
 import fcntl
 import hashlib
+import io
+import itr_security
 import json
 import os
 from pathlib import Path
@@ -115,6 +117,7 @@ def enqueue(root, cfg, route, source, uncertain=False):
         need(stat.S_ISREG(s.st_mode) and s.st_uid == os.getuid(), 'Expected owner regular receipt')
         data = f.read(LIMIT + 1)
     need(0 < len(data) <= LIMIT, 'Receipt size outside bounds')
+    need(not itr_security.screen(io.BytesIO(data)), 'Sensitive evidence held locally')
     dest = cfg['routes'][route]
     sha = digest(data)
     key = digest(json.dumps([dest.lower(), sha]).encode())
@@ -137,6 +140,7 @@ def process(root, cfg, p):
     data = base64.b64decode(v['data'], validate=True)
     need(0 < len(data) <= LIMIT and digest(data) == v['sha256'], 'Queued receipt digest mismatch')
     need(cfg['routes'].get(v['route']) == v['dest'], 'Route binding mismatch')
+    need(not itr_security.screen(io.BytesIO(data)), 'Sensitive evidence held locally')
     if v['status'] == 'UNCONFIRMED':
         return reconcile(root, cfg, p, v, data)
     repo, issue = check_private(cfg, v['dest'])
