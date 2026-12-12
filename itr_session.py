@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import uuid
 
 import itr_outbox as out
@@ -41,7 +42,7 @@ def capture(root, cfg, route, argv):
     runs = out.rootdir(root / 'sessions')
     folder = runs / uuid.uuid4().hex
     folder.mkdir(mode=0o700)
-    meta = {'schema':1, 'session':folder.name, 'route':route, 'status':'RUNNING', 'exit':None}
+    meta = {'schema':1, 'session':folder.name, 'route':route, 'status':'RUNNING', 'exit':None, 'capture_pid':os.getpid(), 'started_at':time.time()}
     out.save(folder / 'state.json', meta, create=True)
     path = folder / 'capture.log'
     print('ITR session:', folder.name, 'project:', route, flush=True)
@@ -61,7 +62,7 @@ def capture(root, cfg, route, argv):
         meta.update(status='HELD', reason=type(exc).__name__)
         out.save(folder / 'state.json', meta)
         raise
-    meta.update(status='COMPLETED', exit=code)
+    meta.update(status='COMPLETED', exit=code, completed_at=time.time())
     out.save(folder / 'state.json', meta)
     try:
         with out.lock(folder, 'stage.lock'):
@@ -172,7 +173,7 @@ def main(argv):
     sub = p.add_subparsers(dest='action',required=True)
     e = sub.add_parser('enable'); e.add_argument('--route',action='append',required=True); e.add_argument('--consent',action='store_true'); e.add_argument('--executable',default=shutil.which('itr')); e.add_argument('--agent',action='store_true')
     r = sub.add_parser('run'); r.add_argument('--project'); r.add_argument('command',nargs=argparse.REMAINDER)
-    sub.add_parser('pump'); sub.add_parser('status'); sub.add_parser('stop')
+    sub.add_parser('pump'); sub.add_parser('status'); sub.add_parser('stop'); sub.add_parser('resume')
     a = sub.add_parser('submit'); a.add_argument('--project'); a.add_argument('--uncertain',action='store_true'); a.add_argument('receipt',type=Path)
     args = p.parse_args(argv)
     root = out.rootdir(args.root)
@@ -182,15 +183,25 @@ def main(argv):
         out.need(len(routes)==len(args.route),'Duplicate project alias')
         with out.lock(root,'config.lock'):
             route_registry(root,routes,args.executable or '')
-            if args.agent: agent(root,args.executable)
+            if args.agent:
+                agent(root,args.executable)
+                out.save(root/'pause.json', {'paused':False})
         print('ITR session relay enabled')
         return 0
     cfg = out.read(root/'config.json')
+    if args.action == 'resume':
+        with out.lock(root,'worker.lock'):
+            if sys.platform == 'darwin': agent(root,cfg['itr'])
+            out.save(root/'pause.json',{'paused':False})
+        print('ITR session worker resumed')
+        return 0
     if args.action == 'stop':
-        out.need(sys.platform == 'darwin', 'macOS service only')
-        domain = 'gui/' + str(os.getuid()) + '/' + LABEL
-        if subprocess.run(['/bin/launchctl','print',domain],capture_output=True).returncode == 0:
-            out.run(['/bin/launchctl','bootout',domain])
+        with out.lock(root,'worker.lock'):
+            out.save(root/'pause.json',{'paused':True})
+        if sys.platform == 'darwin':
+            domain = 'gui/' + str(os.getuid()) + '/' + LABEL
+            if subprocess.run(['/bin/launchctl','print',domain],capture_output=True).returncode == 0:
+                out.run(['/bin/launchctl','bootout',domain])
         print('ITR session worker stopped; evidence retained')
         return 0
     if args.action == 'run':
@@ -203,8 +214,14 @@ def main(argv):
             print('ITR outbox:',out.enqueue(root,cfg,route,args.receipt,args.uncertain))
     elif args.action == 'pump':
         with out.lock(root,'worker.lock'):
+            pause = root/'pause.json'
+            if pause.exists() and out.read(pause).get('paused') is True:
+                print('ITR worker paused; evidence retained')
+                return 0
+            import itr_live
             sweep(root,cfg)
-            print(json.dumps(out.pump(root,cfg),sort_keys=True))
+            requests = itr_live.poll(root,cfg)
+            print(json.dumps({'requests':requests,'outbox':out.pump(root,cfg)},sort_keys=True))
     else:
         runs=out.rootdir(root/'sessions')
         jobs = {f.stem:{k:v for k,v in out.read(f).items() if k != 'data'} for f in root.glob('*.json') if re.fullmatch(r'[0-9a-f]{64}\.json',f.name)}
