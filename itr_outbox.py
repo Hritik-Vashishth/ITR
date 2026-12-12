@@ -6,6 +6,7 @@ import fcntl
 import hashlib
 import io
 import itr_security
+import itr_guard as guard
 import json
 import os
 from pathlib import Path
@@ -63,8 +64,13 @@ def save(path, value, create=False):
 
 
 def read(path):
-    private(path)
-    return json.loads(path.read_text())
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    with os.fdopen(fd, 'rb') as f:
+        s = os.fstat(f.fileno())
+        need(stat.S_ISREG(s.st_mode) and s.st_uid == os.getuid() and not s.st_mode & 0o077, 'Unsafe private record')
+        raw = f.read(24 * 1024 * 1024 + 1)
+    need(len(raw) <= 24 * 1024 * 1024, 'Local record exceeds limit')
+    return json.loads(raw)
 
 
 @contextlib.contextmanager
@@ -84,7 +90,7 @@ def rootdir(path):
 
 
 def run(argv, timeout=45):
-    return subprocess.run(argv, capture_output=True, timeout=timeout, check=True).stdout
+    return guard.bounded_run(argv, timeout=timeout)
 
 
 def configure(root, routes, itr, gh):
@@ -140,6 +146,7 @@ def process(root, cfg, p):
     data = base64.b64decode(v['data'], validate=True)
     need(0 < len(data) <= LIMIT and digest(data) == v['sha256'], 'Queued receipt digest mismatch')
     need(cfg['routes'].get(v['route']) == v['dest'], 'Route binding mismatch')
+    need(p.stem == digest(json.dumps([v['dest'].lower(), v['sha256']]).encode()), 'Outbox filename identity mismatch')
     need(not itr_security.screen(io.BytesIO(data)), 'Sensitive evidence held locally')
     if v['status'] == 'UNCONFIRMED':
         return reconcile(root, cfg, p, v, data)

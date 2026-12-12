@@ -11,6 +11,7 @@ import time
 
 import itr_outbox as out
 import itr_security
+import itr_guard as guard
 
 TTL = 600
 TAIL = 20000
@@ -22,22 +23,45 @@ def stamp(t):
 
 
 def valid(c, auth, dest, now):
-    if not isinstance(c, dict) or type(c.get('id')) is not int or c['id'] <= 0:
-        return False
-    user = c.get('user') or {}
-    if not isinstance(user, dict) or user.get('id') != auth['id'] or str(user.get('login', '')).lower() != auth['login'].lower():
-        return False
-    if c.get('issue_url', '').lower() != ('https://api.github.com/repos/' + dest.replace('#', '/issues/')).lower():
-        return False
-    if not isinstance(c.get('body'), str) or not GRAMMAR.fullmatch(c['body']):
-        return False
-    if c.get('created_at') != c.get('updated_at'):
-        return False
-    try:
-        t = dt.datetime.strptime(c['created_at'], '%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=dt.timezone.utc).timestamp()
-    except (KeyError, ValueError, TypeError):
-        return False
-    return t >= auth['enabled_at'] and 0 <= now - t <= TTL
+    return guard.valid_request(c, auth, dest, now)
+
+
+def present(path):
+    return path.exists() or path.is_symlink()
+
+
+def sealed_read(path):
+    out.private(path)
+    with path.open('rb') as f:
+        return guard.strict(f.read(guard.MAX_METADATA + 1))
+
+
+def guarded_key(root, cfg, auth):
+    path = root / 'guard-policy.json'
+    if not (auth.get('fortified') or present(path) or present(root/'guard.key')):
+        return None
+    key = guard.key_at(root)
+    guard.admit_policy(key, sealed_read(path), auth, cfg['routes'])
+    return key
+
+
+def fortify(root, cfg, prior, consent):
+    out.need(consent and prior.get('enabled') is True, 'Enable live requests and explicitly consent first')
+    who = json.loads(out.run([cfg['gh'], 'api', '--hostname', 'github.com', 'user']))
+    out.need(type(who.get('id')) is int and who['id'] == prior['id'] and isinstance(who.get('login'), str) and who['login'].lower() == prior['login'].lower(), 'Requester identity mismatch')
+    for dest in set(cfg['routes'].values()):
+        out.check_private(cfg, dest)
+    path = root/'guard-policy.json'
+    existing = present(path) or present(root/'guard.key') or prior.get('fortified')
+    key = guard.key_at(root, create=not existing)
+    if existing:
+        old = guard.open_seal(key, 'policy', sealed_read(path))
+        out.need(old['id'] == prior['id'] and old['login'] == prior['login'].lower(), 'Prior guard identity mismatch')
+    auth = dict(prior, fortified=True, enabled_at=time.time())
+    # A partially published policy holds rather than falling back to legacy mode.
+    out.save(path, guard.seal(key, 'policy', guard.policy(auth, cfg['routes'])), create=not existing)
+    out.save(root/'live.json', auth)
+    return auth
 
 
 def sessions(root, cfg, dest):
@@ -85,16 +109,25 @@ def response(root, cfg, dest, c):
     return dict(result, status='SNAPSHOT', observed_bytes=len(data), prefix_sha256=out.digest(data), tail_truncated=len(data)>TAIL, capture_mtime=stamp(s.st_mtime), tail=tail)
 
 
-def handle(root, cfg, dest, c):
+def handle(root, cfg, dest, c, guard_key=None):
     # Persist a request-specific response before enqueue. Reconciliation uses those exact bytes.
     requests = out.rootdir(root / 'live-requests')
     key = out.digest(json.dumps([dest, c['id']]).encode())
     path = requests / (key + '.json')
-    if path.exists():
+    claim = requests / (key + '.claim')
+    if present(path):
         saved = out.read(path)
         out.need(saved['request'] == c['id'] and saved['destination'] == dest, 'Request identity mismatch')
+        if guard_key is not None:
+            expected = guard.response_claim(c, dest, guard.canonical(saved))
+            out.need(guard.open_seal(guard_key, 'response', sealed_read(claim)) == expected, 'Request or response binding mismatch')
     else:
-        out.save(path, response(root, cfg, dest, c), create=True)
+        out.need(not present(claim), 'Response missing from retained claim; no replay')
+        saved = response(root, cfg, dest, c)
+        if guard_key is not None:
+            # Claim first. A crash before response publication holds, never takes a new snapshot.
+            out.save(claim, guard.seal(guard_key, 'response', guard.response_claim(c, dest, guard.canonical(saved))), create=True)
+        out.save(path, saved, create=True)
     route = next(k for k,v in cfg['routes'].items() if v == dest)
     with out.lock(root, 'submit.lock'):
         return out.enqueue(root, cfg, route, path)
@@ -109,6 +142,7 @@ def poll(root, cfg, now=None):
         auth = out.read(path)
         if auth.get('enabled') is not True:
             return {}
+        key = guarded_key(root, cfg, auth)
         cooldown = root / 'live-cooldown.json'
         waits = out.read(cooldown) if cooldown.exists() else {}
         result = {}
@@ -120,10 +154,14 @@ def poll(root, cfg, now=None):
                 endpoint = 'repos/' + repo + '/issues/' + issue + '/comments?per_page=100&since=' + stamp(now-TTL)
                 pages = json.loads(out.run([cfg['gh'], 'api', '--hostname', 'github.com', '--paginate', '--slurp', endpoint], timeout=60))
                 out.need(isinstance(pages,list) and all(isinstance(p,list) for p in pages), 'Invalid request pages')
+                out.need(len(pages) <= 16 and sum(len(p) for p in pages) <= 1600, 'request page budget exceeded')
                 count = 0
-                for c in [c for p in pages for c in p]:
+                for c in (c for page in pages for c in page):
                     if valid(c, auth, dest, now):
-                        handle(root, cfg, dest, c)
+                        if key is None:
+                            handle(root, cfg, dest, c)
+                        else:
+                            handle(root, cfg, dest, c, guard_key=key)
                         count += 1
                 result[dest] = count
                 waits[dest] = now + 60
@@ -140,6 +178,7 @@ def main(argv):
     p.add_argument('--root', type=Path, default=Path.home()/'.itr/outbox')
     sub = p.add_subparsers(dest='action', required=True)
     e = sub.add_parser('enable'); e.add_argument('--consent', action='store_true')
+    f = sub.add_parser('fortify'); f.add_argument('--consent', action='store_true')
     sub.add_parser('disable'); sub.add_parser('status')
     args = p.parse_args(argv)
     root = out.rootdir(args.root); cfg = out.read(root/'config.json'); path = root/'live.json'
@@ -151,7 +190,9 @@ def main(argv):
             out.need(type(who.get('id')) is int and who['id'] > 0 and isinstance(who.get('login'),str) and who['login'], 'GitHub requester identity unavailable')
             out.need(not prior or (prior['id'],prior['login'].lower()) == (who['id'],who['login'].lower()), 'Existing requester differs')
             if prior.get('enabled') is not True:
-                out.save(path,dict(enabled=True,id=who['id'],login=who['login'],enabled_at=time.time()))
+                out.save(path,dict(enabled=True,id=who['id'],login=who['login'],enabled_at=time.time(),fortified=bool(prior.get('fortified'))))
+        elif args.action == 'fortify':
+            fortify(root, cfg, prior, args.consent)
         elif args.action == 'disable':
             if prior: out.save(path,dict(prior,enabled=False))
         print(json.dumps(out.read(path) if path.exists() else {'enabled':False},sort_keys=True))
