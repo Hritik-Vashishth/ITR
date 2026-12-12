@@ -57,6 +57,8 @@ def fortify(root, cfg, prior, consent):
     if existing:
         old = guard.open_seal(key, 'policy', sealed_read(path))
         out.need(old['id'] == prior['id'] and old['login'] == prior['login'].lower(), 'Prior guard identity mismatch')
+        if prior.get('fortified') is True and old == guard.policy(prior, cfg['routes']):
+            return prior
     auth = dict(prior, fortified=True, enabled_at=time.time())
     # A partially published policy holds rather than falling back to legacy mode.
     out.save(path, guard.seal(key, 'policy', guard.policy(auth, cfg['routes'])), create=not existing)
@@ -119,7 +121,10 @@ def handle(root, cfg, dest, c, guard_key=None):
         saved = out.read(path)
         out.need(saved['request'] == c['id'] and saved['destination'] == dest, 'Request identity mismatch')
         if guard_key is not None:
-            expected = guard.response_claim(c, dest, guard.canonical(saved))
+            with path.open('rb') as stream:
+                raw = stream.read(out.LIMIT + 1)
+            out.need(len(raw) <= out.LIMIT and raw == guard.canonical(saved), 'Response serialization mismatch')
+            expected = guard.response_claim(c, dest, raw)
             out.need(guard.open_seal(guard_key, 'response', sealed_read(claim)) == expected, 'Request or response binding mismatch')
     else:
         out.need(not present(claim), 'Response missing from retained claim; no replay')

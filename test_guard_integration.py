@@ -26,6 +26,18 @@ class FortifiedIntegration(unittest.TestCase):
     def test_enrollment(self):
         auth,key=self.enroll();self.assertTrue(auth['fortified']);self.assertEqual(len(key),32)
         self.assertNotIn(key.hex(),(self.root/'guard-policy.json').read_text())
+    def test_idempotent_enrollment(self):
+        auth,key=self.enroll()
+        with patch.object(out,'run',return_value=b'{"id":7,"login":"Owner"}'),patch.object(out,'check_private'):
+            self.assertEqual(live.fortify(self.root,self.cfg,auth,True),auth)
+        self.assertEqual(out.read(self.root/'live.json'),auth)
+        self.assertEqual(g.key_at(self.root),key)
+    def test_response_serialization_tamper(self):
+        auth,key=self.enroll();live.handle(self.root,self.cfg,self.dest,self.c,guard_key=key)
+        p=next((self.root/'live-requests').glob('*.json'))
+        with p.open('ab') as f:f.write(b' ')
+        with self.assertRaisesRegex(ValueError,'serialization mismatch'):
+            live.handle(self.root,self.cfg,self.dest,self.c,guard_key=key)
     def test_no_consent(self):
         with self.assertRaises(ValueError):live.fortify(self.root,self.cfg,self.auth,False)
         self.assertFalse((self.root/'guard.key').exists())
