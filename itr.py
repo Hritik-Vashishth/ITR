@@ -54,6 +54,13 @@ def send(repo, issue, data):
     return itr_v2.send_stream(repo, issue, io.BytesIO(data))
 
 def main():
+    if len(sys.argv) > 1 and sys.argv[1] == 'terminal':
+        try:
+            import itr_terminal_cli
+            return itr_terminal_cli.main(sys.argv[2:])
+        except (ImportError, OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as exc:
+            print('ITR terminal held:', exc, file=sys.stderr)
+            return 1
     if len(sys.argv) > 1 and sys.argv[1] in ('activate', 'Enable_ITR'):
         try:
             import itr_activate
@@ -85,6 +92,7 @@ def main():
             return 1
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest='action', required=True)
+    commands.add_parser('terminal', help='capture an explicit bounded command or native shell script')
     commands.add_parser('activate', help='enter an explicit project-aware command console')
     commands.add_parser('live', help='authorize and inspect scoped live session requests')
     commands.add_parser('active', help='capture a designated command and auto-route its evidence')

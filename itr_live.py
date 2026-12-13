@@ -95,7 +95,7 @@ def response(root, cfg, dest, c):
         return dict(result, status='SESSION_UNAVAILABLE')
     folder, meta = selected[0]
     result.update(session=meta['session'], project=meta['route'], capture_status=meta['status'], exit=meta.get('exit'), started_at=meta.get('started_at'), capture_pid=meta.get('capture_pid'))
-    if meta.get('reason') == 'SENSITIVE_PATTERN':
+    if meta.get('reason') == 'SENSITIVE_PATTERN' or (meta.get('adapter') == 'terminal-v1' and (meta['status'] == 'HELD' or meta.get('destination') != dest)):
         return dict(result, status='BLOCKED')
     try:
         fd = os.open(folder / 'capture.log', os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)

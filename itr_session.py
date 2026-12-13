@@ -15,6 +15,7 @@ import uuid
 
 import itr_outbox as out
 import itr_security
+import itr_terminal as terminal
 
 LABEL = 'org.itr.session-relay'
 
@@ -37,27 +38,43 @@ def route_for(cfg, cwd, explicit=None):
     return next((k for k in matches if k.lower() == repo.split('/')[1]), sorted(matches)[0])
 
 
-def capture(root, cfg, route, argv):
+def capture(root, cfg, route, argv, *, bounded=False, timeout=terminal.DEFAULT_TIMEOUT):
     out.need(bool(argv), 'Designated command required')
+    out.need(route in cfg['routes'], 'Unregistered capture route')
     runs = out.rootdir(root / 'sessions')
     folder = runs / uuid.uuid4().hex
     folder.mkdir(mode=0o700)
     meta = {'schema':1, 'session':folder.name, 'route':route, 'status':'RUNNING', 'exit':None, 'capture_pid':os.getpid(), 'started_at':time.time()}
+    if bounded:
+        meta.update(adapter='terminal-v1', destination=cfg['routes'][route])
     out.save(folder / 'state.json', meta, create=True)
     path = folder / 'capture.log'
     print('ITR session:', folder.name, 'project:', route, flush=True)
     code = 127
     try:
         with path.open('xb') as log:
-            with subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as child:
-                while chunk := child.stdout.read1(65536):
-                    log.write(chunk)
-                    log.flush()
+            if bounded:
+                def started(pid):
+                    meta['child_pid'] = pid
+                    out.save(folder / 'state.json', meta)
+                def emit(chunk):
                     sys.stdout.buffer.write(chunk)
                     sys.stdout.buffer.flush()
-                code = child.wait()
+                code = terminal.capture_bytes(argv, log, emit, limit=out.LIMIT-4096, timeout=timeout, started=started)
+            else:
+                with subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as child:
+                    while chunk := child.stdout.read1(65536):
+                        log.write(chunk)
+                        log.flush()
+                        sys.stdout.buffer.write(chunk)
+                        sys.stdout.buffer.flush()
+                    code = child.wait()
             log.flush()
             os.fsync(log.fileno())
+    except terminal.CaptureHeld as exc:
+        meta.update(status='HELD', reason=exc.reason, exit=exc.code, completed_at=time.time())
+        out.save(folder / 'state.json', meta)
+        return exc.code
     except BaseException as exc:
         meta.update(status='HELD', reason=type(exc).__name__)
         out.save(folder / 'state.json', meta)
@@ -78,6 +95,10 @@ def stage(root, cfg, folder):
     meta = out.read(folder / 'state.json')
     if meta['status'] != 'COMPLETED':
         return meta['status']
+    if meta.get('adapter') == 'terminal-v1' and cfg['routes'].get(meta['route']) != meta.get('destination'):
+        meta.update(status='HELD', reason='ROUTE_CHANGED')
+        out.save(folder / 'state.json', meta)
+        return 'HELD'
     path = folder / 'capture.log'
     out.private(path)
     if path.stat().st_size > out.LIMIT - 4096:
