@@ -46,6 +46,13 @@ def github_destination(value, path, digest, options):
     if not options.get("reviewed"):
         raise ValueError("remote relay requires --reviewed")
     import itr_recovery
+    if os.name == 'posix':
+        from itr_v2 import private_directory, MAX_BYTES
+        from itr_continuity import retain
+        root = private_directory(options.get("directory", "~/.itr/recovery"))
+        path = retain(root, path, digest, MAX_BYTES)
+        print("ITR retained source:", path.absolute(), file=sys.stderr, flush=True)
+        print("ITR recovery journal:", root.absolute(), file=sys.stderr, flush=True)
     return itr_recovery.deliver(match[1], int(match[2]), path,
         options.get("directory", "~/.itr/recovery"), options.get("resume", False),
         screen=True, remote_claim=options.get("remote_claim", False),
