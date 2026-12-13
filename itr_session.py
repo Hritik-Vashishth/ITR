@@ -73,10 +73,14 @@ def capture(root, cfg, route, argv, *, bounded=False, timeout=terminal.DEFAULT_T
             os.fsync(log.fileno())
     except terminal.CaptureHeld as exc:
         meta.update(status='HELD', reason=exc.reason, exit=exc.code, completed_at=time.time())
+        if getattr(exc, 'cleanup_failure', None):
+            meta['cleanup_failure'] = exc.cleanup_failure
         out.save(folder / 'state.json', meta)
         return exc.code
     except BaseException as exc:
         meta.update(status='HELD', reason=type(exc).__name__)
+        if getattr(exc, 'cleanup_failure', None):
+            meta['cleanup_failure'] = exc.cleanup_failure
         out.save(folder / 'state.json', meta)
         raise
     meta.update(status='COMPLETED', exit=code, completed_at=time.time())

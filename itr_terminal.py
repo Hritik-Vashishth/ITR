@@ -1,17 +1,21 @@
 """Explicit POSIX terminal adapter. No ambient terminal or input recording."""
+import ctypes
 import math
 import os
 import selectors
 import signal
 import stat
 import subprocess
+import sys
 import tempfile
 import time
 from contextlib import contextmanager
 from pathlib import Path
+from functools import lru_cache
 
 SCRIPT_LIMIT = 1024 * 1024
 DEFAULT_TIMEOUT = 3600
+CLEANUP_TIMEOUT = 2
 
 
 class CaptureHeld(ValueError):
@@ -41,13 +45,78 @@ def script_command(path, shell='/bin/sh'):
         yield [shell, str(p)]
 
 
+def leader_exited(pid):
+    info = os.waitid(os.P_PID, pid, os.WEXITED | os.WNOHANG | os.WNOWAIT)
+    return info is not None and info.si_pid == pid
+
+
+@lru_cache(maxsize=1)
+def darwin_group_reader():
+    # Public libproc API and PROC_PGRP_ONLY from <sys/proc_info.h>.
+    lib = ctypes.CDLL('/usr/lib/libproc.dylib', use_errno=True)
+    read = lib.proc_listpids
+    read.argtypes = (ctypes.c_uint, ctypes.c_uint, ctypes.c_void_p, ctypes.c_int)
+    read.restype = ctypes.c_int
+    return read
+
+
+def darwin_group_members(pgid):
+    read = darwin_group_reader()
+    for capacity in (64, 256, 1024, 4096, 16384):
+        pids = (ctypes.c_int * capacity)()
+        size = ctypes.sizeof(pids)
+        ctypes.set_errno(0)
+        count = read(2, pgid, pids, size)
+        error = ctypes.get_errno()
+        if error:
+            raise OSError(error, 'Darwin process group inventory failed')
+        if count < 0 or count % ctypes.sizeof(ctypes.c_int):
+            break
+        if count < size:
+            members = pids[:count // ctypes.sizeof(ctypes.c_int)]
+            if any(pid <= 0 for pid in members):
+                break
+            return set(members)
+    raise RuntimeError('Incomplete Darwin process group inventory')
+
+
 def terminate_group(child):
-    # The leader stays unreaped until group cleanup; do not signal a reused PID.
+    pid = child.pid
+    # waitid proves child ownership, even before exit. Keep the leader unreaped
+    # until the last group lookup or signal so its PGID cannot be reused.
+    if child.returncode is not None:
+        raise ChildProcessError('Capture leader already reaped')
+    leader_exited(pid)
+    darwin = sys.platform == 'darwin'
     try:
-        os.killpg(child.pid, signal.SIGKILL)
-    except ProcessLookupError:
-        pass
-    child.wait()
+        try:
+            os.killpg(pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        except PermissionError:
+            # Darwin may report EPERM for a group containing only our zombie.
+            if not (darwin and leader_exited(pid) and darwin_group_members(pid) == {pid}):
+                raise
+        if darwin:
+            deadline = time.monotonic() + CLEANUP_TIMEOUT
+            while not (leader_exited(pid) and darwin_group_members(pid) == {pid}):
+                if time.monotonic() >= deadline:
+                    raise RuntimeError('Darwin capture group cleanup unconfirmed')
+                time.sleep(.01)
+    except BaseException as failure:
+        # Group state is unresolved. Reap the owned leader if possible, without
+        # another group signal or a signal after ownership has been lost.
+        try:
+            if not leader_exited(pid):
+                try:
+                    os.kill(pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+            child.wait(timeout=CLEANUP_TIMEOUT)
+        except (OSError, subprocess.TimeoutExpired) as reap_failure:
+            failure.add_note('Capture leader reaping: ' + type(reap_failure).__name__)
+        raise
+    child.wait(timeout=CLEANUP_TIMEOUT)
 
 
 def capture_bytes(argv, log, emit, *, limit, timeout=DEFAULT_TIMEOUT, started=None):
@@ -61,8 +130,16 @@ def capture_bytes(argv, log, emit, *, limit, timeout=DEFAULT_TIMEOUT, started=No
                              stderr=subprocess.STDOUT, start_new_session=True)
     # Convert terminal interrupt/termination to controlled cleanup. Main-thread CLI only.
     previous = {}
+    cleaning = False
+    cleanup_signal = None
     def interrupted(signum, frame):
+        nonlocal cleanup_signal
+        if cleaning:
+            if cleanup_signal is None:
+                cleanup_signal = signum
+            return
         raise CaptureHeld('CAPTURE_INTERRUPTED', 128 + signum)
+    primary = None
     try:
         for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
             previous[sig] = signal.signal(sig, interrupted)
@@ -89,18 +166,30 @@ def capture_bytes(argv, log, emit, *, limit, timeout=DEFAULT_TIMEOUT, started=No
         while True:
             if time.monotonic() >= deadline:
                 raise CaptureHeld('CAPTURE_TIMEOUT', 124)
-            info = os.waitid(os.P_PID, child.pid, os.WEXITED | os.WNOHANG | os.WNOWAIT)
-            if info is not None and info.si_pid:
+            if leader_exited(child.pid):
                 break
             time.sleep(.01)
         # This adapter does not admit detached/background work beyond command lifetime.
-        terminate_group(child)
-        return child.returncode
+    except BaseException as failure:
+        primary = failure
+        raise
     finally:
+        cleaning = True
         try:
-            if child.returncode is None:
-                terminate_group(child)
+            terminate_group(child)
+        except BaseException as cleanup:
+            detail = type(cleanup).__name__
+            if primary is None:
+                held = (CaptureHeld('CAPTURE_CLEANUP_UNRESOLVED') if cleanup_signal is None
+                        else CaptureHeld('CAPTURE_INTERRUPTED', 128 + cleanup_signal))
+                held.cleanup_failure = detail
+                raise held from cleanup
+            primary.cleanup_failure = detail
+            primary.add_note('Capture group cleanup unresolved: ' + detail)
         finally:
             child.stdout.close()
             for sig, handler in previous.items():
                 signal.signal(sig, handler)
+    if cleanup_signal is not None:
+        raise CaptureHeld('CAPTURE_INTERRUPTED', 128 + cleanup_signal)
+    return child.returncode
