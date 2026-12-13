@@ -1,0 +1,13 @@
+# Collective Communication Sovereignty — Option E
+
+Isolated research, no production integration. Base repair commit 9fb0d75eeca2a6f033ecd9f92b41fa2e3fbe1b65. Preserve Operation II failure, Operation III and all repair history. No historical replay, hosted runners, paid infrastructure, LAN, Homebrew promotion or main merge.
+
+Continuity custody: JDX Issue 1 receipt 7674013825, part 7674013241, reconstructed 21 bytes (ITR CONTINUITY SMOKE followed by LF), SHA256 e74b8cb838f9b189342f700ba029d2e07752bbb4076ad1e6122cd774ccb61f62, transfer 84e6be4015db1d0ff2930bc2fd8f781b57454f3d9fd863d3bd2f9e52d0e1d77e. Independently recalculated with Python from retrieved base64.
+
+Fresh Linux run: 7 tests, 0.883 s, exit 0. Published source and test Git blob hashes match locally executed source: 582dee614a6d637f960d5b0adb6452a42bf573df and 74e1289a3f3992818432c11d7a90712078dcd5e3.
+- A: bounded read-only recovery; 3 attempts default, maximum 5; timeout then absent then unique exact match recovered; absent, duplicate, mismatched and invalid-ID results held. No POST path. Discovery callbacks are injected fixtures, not production GitHub listing.
+- B: monotonic read timing retains failure observations; local test OK/FAILED/OK. Owner-only --wan samples five actual gh API receipt metadata reads after a private-repo check; includes CLI startup and API latency, not full transfer time or independent payload reconstruction. No WAN measurement performed in Linux.
+- C: SQLite transition QUEUED -> UNCERTAIN -> VERIFIED; actual child exit 73 after local claim commit; reopening prevented re-claim; bad bytes and conflicting receipt rejected. 32 threaded contenders with separate SQLite connections, one claim and one row; four distinct route/issue identities. This is local fixture evidence, not multi-host exactly-once or physical power-loss proof. Confirm trusts caller to provide route-authenticated verified bytes; not production authorization.
+- D: standard-library candidate with no shell-specific code in lab. Mac owner execution pending, Windows not executed. POSIX continuity hook and production transport unchanged.
+
+Negative evidence retained: uncertainty with no unique positive match remains held; no blind POST retry. No new adaptive codec selector, real remote interruption experiment, automated production recovery, cross-platform command parity, or production admission claimed. Candidate data is synthetic, stored in test temporary directories; no deployment of lab ledger for sensitive data. Owner command tests fresh lab and five fixed read-only GitHub calls, captures both exit statuses and sends reviewed output with pinned inherited CLI.
