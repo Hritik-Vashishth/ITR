@@ -1,0 +1,19 @@
+# Collective Communication Continuum — Option E
+
+Research-only successor to ac14cdf9cc0f3d65577987a25bae03f082064f3e. No production changes, main merge, hosted runner, paid infrastructure, LAN exposure, Homebrew promotion or historical experiment replay.
+
+## Inherited custody
+Private JDX issue 1 receipt 7674970026 and part 7674969407: independently reconstructed 5056 bytes from 1359 compressed bytes, zlib EOF true, zero trailing/unconsumed bytes. SHA256 11fc6f79478580cb206d949bf40f0690266d11d50447bd83c7347d54c5551b34; route-bound transfer bbe9dc9956815d51a0edabe8afc514cc9b1ae02f85a63d80c4c92f938480c6a6. Exact execution commit matched. Original receipt retains all 36 session records (144 observations), 12 configurations, three blocks, 11 temporal decisions, four callbacks, one verified outcome, eight checkpoint mutations, seven nonce mutations, both negative controls, four methods, zero skips, exit 0, 0.731 s. Both recorded Linux runs (2.677 and 2.607 s, 4/4 each) and factorial summary remain in inherited docs/communication-causality.md. Linux NODELAY intervention removed fixture latency plateau; Mac had no equivalent plateau. No historical execution replay. Preserve source and receipt identities; no claim of independent retrieval of the historical raw Linux logs.
+
+## Fresh Linux experiment
+Source Git blob 766a71db15ce0f5222e4727255f9dd6b1fe83fc1 matches the independently executed local file. Python 3.13.5; 4 methods, 6.921 seconds, zero skips, exit 0. Raw fresh Linux log SHA256 c84cd0b5b8fb78e4affcab1f27c807f3ab915922fdb9469a5741a7780587bc96.
+
+A — bounded worker: seven cases, six actual workers, all reaped, pre-denial launches none. OK verified at 1141344884 ns; blocked socketpair receive killed at 404231785 ns; bad output held at 811552866 ns; drip-output killed at 402818850 ns; cancellation killed at 203062932 ns; revocation killed at 203086930 ns. Kill exit -9 for four cases; normal/bad exit 0. Deadlines are admission boundaries, cleanup may exceed them. Fixed cooperative authorization/cancellation callbacks; no external network timeout qualification, arbitrary child trees, memory-bounded output or hard realtime guarantee.
+
+B — held-out TLS selection: 24 sessions, 96 exact responses, 3 randomized blocks in each stage, 4 requests/session, first excluded from median. Training payloads 256/4096 B, holdout 768/8192 B. Frozen threshold NODELAY-on/off warm median ratio <=0.90 for every training and holdout size. Training ratios 0.005213871710637051 and 0.005491808817884512; holdout 0.004591250512347279 and 0.004419902138971845. Linux fixture admission true. Held-out sizes, not held-out hosts or WAN. Server-side socket option only; no global changes. Mac may legitimately withhold admission. Existing OpenSSL required; skip means unqualified. No adaptive production policy or universal latency claim.
+
+C — witness: three compare-and-advance commits, one stale CAS rejection, three stale-prefix rejections, one current-state reopen accepted. Separate local directory and SQLite database, same host and trust domain. Joint rollback of local state and witness accepted (negative control). No independent physical custody, interrupted anchor advancement, remote witness, or power-loss guarantee.
+
+D — nonce durability: 32 threaded contenders with separate SQLite connections, exactly one admission. Reopened DB rejects repeated nonce. Child exits 73 before commit (retry admitted) and after commit (retry rejected); final three rows, integrity_check ok, invalid proof and authorization rejected. Restoring pre-consumption DB accepts replay (negative control). Transactional local consumption/admission only, synthetic key and authorization, no epoch-transition qualification, remote effect atomicity or rollback-resistant external custody.
+
+Owner Mac: run only new test_continuum.py, preserve its complete output and exit status, relay with inherited pinned CLI. No production promotion. 
