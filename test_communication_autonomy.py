@@ -85,6 +85,7 @@ def custody(old,new,p,votes):
 
 def db(path):
     d=sqlite3.connect(path); d.execute('PRAGMA synchronous=FULL'); d.execute('CREATE TABLE IF NOT EXISTS events(id TEXT PRIMARY KEY, epoch TEXT, digest TEXT)'); d.commit(); return d
+
 def witness(path,phase,ident,epoch,digest):
     with contextlib.closing(db(path)) as d:
         d.execute('BEGIN IMMEDIATE'); d.execute('INSERT INTO events VALUES(?,?,?)',(ident,epoch,digest))
