@@ -1,0 +1,16 @@
+test_endurance (__main__.Tests.test_endurance) ... ENDURANCE_VI {"first": {"acknowledged": 8, "continuous_24h": false, "duration_24h": false, "elapsed": 1.0001559360000556, "posts": 8, "readbacks": 8, "scope": "local-fixture-only"}, "reopened": {"acknowledged": 8, "continuous_24h": false, "duration_24h": false, "elapsed": 1.0001283540000259, "posts": 0, "readbacks": 8, "scope": "local-fixture-only"}}
+ok
+test_legacy (__main__.Tests.test_legacy) ... LEGACY_VI {"network": false, "rows": [[7, "legacy-preview-v1", 1, "55dfc00c01f3ea84a2f1472b04669ad3ed588c04bad216e855f24fbe6a84822c"], [7, "compact-v1", 1, "55dfc00c01f3ea84a2f1472b04669ad3ed588c04bad216e855f24fbe6a84822c"], [48001, "legacy-preview-v1", 3, "6a8fd9f6dc977cfc6563f24a93f079c2566dc463f382802a3a1b96a076afbf68"], [48001, "compact-v1", 3, "6a8fd9f6dc977cfc6563f24a93f079c2566dc463f382802a3a1b96a076afbf68"], [25600, "legacy-preview-v1", 2, "22c27b021752596140145a93194d9cdf33b0b1b454f50fd1b430491eb3eb3cb9"], [25600, "compact-v1", 2, "22c27b021752596140145a93194d9cdf33b0b1b454f50fd1b430491eb3eb3cb9"]], "v1": 3, "v1_origin": "pinned-extracted-functions", "v2": 6, "wrong_route_rejections": 6}
+ok
+test_package (__main__.Tests.test_package) ... PACKAGE_VI {"bytes": 11530, "members": 5, "reproducible": true, "sha256": "5ea3a962c98d36bc568ff516d78f11fea97a0f4cf689503695e48309c815251f"}
+ok
+test_runtime (__main__.Tests.test_runtime) ... RUNTIME_VI {"authentication_rejections": 4, "controls": ["ALREADY_ACKED", "HELD_CONFLICT", "DENY", "HELD_UNKNOWN", "ACKED", "HELD_CONFLICT", "HELD_UNKNOWN", "ALREADY_ACKED", "HELD_CONFLICT"], "new_posts": 3, "normal": 1000, "readbacks": 7, "scope": "local SQLite effects; no network"}
+ok
+test_shell (__main__.Tests.test_shell) ... skipped 'zsh unavailable; actual prompt rendering held'
+
+----------------------------------------------------------------------
+Ran 5 tests in 12.640s
+
+OK (skipped=1)
+
+EXIT_STATUS=0
