@@ -1,0 +1,53 @@
+test_freshness (__main__.Tests.test_freshness) ... FRESHNESS_R2 ["HELD_CONTEXT", "HELD_CONTEXT", "HELD_CONTEXT", "HELD_CONTEXT", "HELD_MAC", "HELD_PIN", "ADMITTED", "HELD_REPLAY", "HELD_PIN", "JOINT_ROLLBACK_ADMITTED"]
+ok
+test_lifecycle (__main__.Tests.test_lifecycle) ... WORKER_R2 {"admission": "VERIFIED", "capture": "EXACT", "containment": "VERIFIED_GROUP", "exit": 0, "mode": "ok", "ns": 952995638, "pipe_ebadf": true, "post_reap_echild": true, "ready": false, "reaped": true, "retained": 3, "selector_ebadf": true, "trace": [["initial", true, 1], ["pre_kill", true, 1], ["KILL", "unnecessary"], ["final", [1, 0], 1, true]]}
+WORKER_R2 {"admission": "HELD", "capture": "OUTPUT_LIMIT", "containment": "VERIFIED_GROUP", "exit": -15, "mode": "flood", "ns": 720249679, "pipe_ebadf": true, "post_reap_echild": true, "ready": false, "reaped": true, "retained": 4096, "selector_ebadf": true, "trace": [["initial", false, 1], ["TERM", "sent"], ["pre_kill", true, 1], ["KILL", "unnecessary"], ["final", [2, 15], 1, true]]}
+WORKER_R2 {"admission": "HELD", "capture": "TIMEOUT", "containment": "VERIFIED_GROUP", "exit": -15, "mode": "tree", "ns": 2556884220, "pipe_ebadf": true, "post_reap_echild": true, "ready": true, "reaped": true, "retained": 0, "selector_ebadf": true, "trace": [["initial", false, 2], ["TERM", "sent"], ["pre_kill", true, 2], ["KILL", "sent"], ["final", [2, 15], 1, true]]}
+WORKER_R2 {"admission": "HELD", "capture": "TIMEOUT", "containment": "VERIFIED_GROUP", "exit": -15, "mode": "closed", "ns": 2562175576, "pipe_ebadf": true, "post_reap_echild": true, "ready": true, "reaped": true, "retained": 0, "selector_ebadf": true, "trace": [["initial", false, 2], ["TERM", "sent"], ["pre_kill", true, 2], ["KILL", "sent"], ["final", [2, 15], 1, true]]}
+WORKER_R2 {"admission": "HELD", "capture": "TIMEOUT", "containment": "HELD", "exit": -15, "mode": "denied", "ns": 2575571375, "pipe_ebadf": true, "post_reap_echild": true, "ready": false, "reaped": true, "retained": 0, "selector_ebadf": true, "trace": [["initial", false, 1], ["TERM", "sent"], ["pre_kill", true, 1], ["held", "PermissionError", 1]]}
+WORKER_R2 {"admission": "HELD", "capture": "EXACT", "containment": "VERIFIED_GROUP", "exit": 7, "mode": "bad_exit", "ns": 866403946, "pipe_ebadf": true, "post_reap_echild": true, "ready": false, "reaped": true, "retained": 3, "selector_ebadf": true, "trace": [["initial", true, 1], ["pre_kill", true, 1], ["KILL", "unnecessary"], ["final", [1, 7], 1, true]]}
+WORKER_R2 {"admission": "HELD", "capture": "INVALID", "containment": "VERIFIED_GROUP", "exit": 0, "mode": "invalid", "ns": 734651507, "pipe_ebadf": true, "post_reap_echild": true, "ready": false, "reaped": true, "retained": 4, "selector_ebadf": true, "trace": [["initial", true, 1], ["pre_kill", true, 1], ["KILL", "unnecessary"], ["final", [1, 0], 1, true]]}
+MARKERS [false, false]
+PREDICATE_CONTROLS 8
+ok
+test_merkle (__main__.Tests.test_merkle) ... MERKLE_R2 {"max_nodes": 6, "mutations": 1984, "pairs": 496, "root_parity": 32}
+ok
+test_native (__main__.Tests.test_native) ... ----------------------------------------
+Exception occurred during processing of request from ('127.0.0.1', 46770)
+Traceback (most recent call last):
+  File "/usr/lib/python3.13/socketserver.py", line 697, in process_request_thread
+    self.finish_request(request, client_address)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.13/socketserver.py", line 362, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+    ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.13/socketserver.py", line 766, in __init__
+    self.handle()
+    ~~~~~~~~~~~^^
+  File "/usr/lib/python3.13/http/server.py", line 438, in handle
+    self.handle_one_request()
+    ~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/usr/lib/python3.13/http/server.py", line 404, in handle_one_request
+    self.raw_requestline = self.rfile.readline(65537)
+                           ~~~~~~~~~~~~~~~~~~~^^^^^^^
+  File "/usr/lib/python3.13/socket.py", line 719, in readinto
+    return self._sock.recv_into(b)
+           ~~~~~~~~~~~~~~~~~~~^^^
+  File "/usr/lib/python3.13/ssl.py", line 1304, in recv_into
+    return self.read(nbytes, buffer)
+           ~~~~~~~~~^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.13/ssl.py", line 1138, in read
+    return self._sslobj.read(len, buffer)
+           ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+----------------------------------------
+NATIVE_R2 {"persistent_exact_socket": true, "rows": [["BODY", 200], ["CACHE", 304], ["BODY", 200], ["BODY", 200], ["BODY", 200], ["HELD_RATE", 429], ["HELD_RATE", 503], ["HELD_STATUS", 302], ["HELD_SIZE", 200]]}
+WAN_R2 {"status": "NOT_REQUESTED"}
+ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 16.877s
+
+OK
+
+EXIT_STATUS=0
