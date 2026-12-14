@@ -137,7 +137,7 @@ def wan():
     path='/repos/Hritik-Vashishth/JDX/issues/1'; ctx=('api.github.com',digest(token.encode())); c=http.client.HTTPSConnection('api.github.com',timeout=5); rows=[]; cache=None
     try:
         for _ in range(2):
-            t=time.monotonic_ns(); dec,status,new=read(c,path,ctx,cache,65536,token); rows.append([dec,status,time.monotonic_ns()-t])
+            t=time.monotonic_ns(); dec,status,new=read(c,path,ctx,cache,65536,token); rows.append([dec,status,time.monotonic_ns()-t]);
             if dec not in ('BODY','CACHE'): break
             try:
                 obj=json.loads(new[3]); valid=obj['number']==1 and obj['repository_url']=='https://api.github.com/repos/Hritik-Vashishth/JDX'
