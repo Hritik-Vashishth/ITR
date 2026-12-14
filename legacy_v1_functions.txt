@@ -1,0 +1,16 @@
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+def envelope(data):
+    # Base64 preserves exact bytes across Markdown and JSON transport.
+    return 'ITR/1\nSHA256: '+digest(data)+'\nBASE64: '+base64.b64encode(data).decode('ascii')
+
+def unpack(body):
+    version, sha, encoded = body.split('\n')
+    if version != 'ITR/1' or not sha.startswith('SHA256: ') or not encoded.startswith('BASE64: '):
+        raise ValueError('invalid envelope')
+    data = base64.b64decode(encoded[8:], validate=True)
+    if digest(data) != sha[8:]:
+        raise ValueError('hash mismatch')
+    return data
+
