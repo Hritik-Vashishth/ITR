@@ -1,0 +1,14 @@
+test_communication (__main__.Tests.test_communication) ... COMMUNICATION_IV {"credential": "synthetic", "deadline_scope": "post handshake frame read", "remote_requests": 0, "rows": [["unix", 0, "VERIFIED", []], ["unix", 1, "HELD_AUTH", []], ["unix", 2, "HELD_ROUTE", []], ["unix", 3, "HELD_SIZE", []], ["unix", 4, "HELD_IO", []], ["unix", 5, "HELD_AUTH", []], ["unix", 6, "HELD_IO", ["BrokenPipeError"]], ["unix", 7, "HELD_BODY", []], ["tls", 0, "VERIFIED", []], ["tls", 1, "HELD_AUTH", []], ["tls", 2, "HELD_ROUTE", []], ["tls", 3, "HELD_SIZE", []], ["tls", 4, "HELD_IO", []], ["tls", 5, "HELD_AUTH", []], ["tls", 6, "HELD_IO", ["BrokenPipeError"]], ["tls", 7, "HELD_BODY", []]]}
+ok
+test_execution (__main__.Tests.test_execution) ... EXECUTION_IV {"cpu_exit": -24, "elapsed_ns": 1666988102, "file_bytes": 4096, "file_exit": 74, "platform": "linux", "rss": "HELD", "scope": "owned direct workers", "waitid": true, "windows": "NOT_EXECUTED"}
+ok
+test_persistence (__main__.Tests.test_persistence) ... PERSISTENCE_IV [{"actual": "delete", "admitted": 1, "corrupt": "SQLITE_NOTADB", "duplicates": 7, "full": "SQLITE_FULL", "integrity": "ok", "reopen": true, "requested": "DELETE"}, {"actual": "wal", "admitted": 1, "corrupt": "SQLITE_NOTADB", "duplicates": 7, "full": "SQLITE_FULL", "integrity": "ok", "reopen": true, "requested": "WAL"}]
+ok
+test_trust (__main__.Tests.test_trust) ... TRUST_IV {"algorithm": "RSA-2048 SHA256", "independent_external_anchor": false, "joint_old_pin_replay": "VERIFIED", "rotation": "caller pinned", "rows": [[0, "VERIFIED"], [1, "HELD_PIN"], [2, "HELD_CONTEXT"], [3, "HELD_KEY"], [4, "HELD_SIGNATURE"], [5, "HELD_SIGNATURE"], [6, "HELD_SIGNATURE"], [7, "HELD_CONTEXT"], [8, "HELD_CONTEXT"], [9, "VERIFIED"]], "signature_bytes": 256}
+ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 2.499s
+
+OK
+EXIT_STATUS=0
