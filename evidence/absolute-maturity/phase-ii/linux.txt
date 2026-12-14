@@ -1,0 +1,45 @@
+test_adaptive (__main__.Tests.test_adaptive) ... ADAPTIVE_II {"admit_fixture_only": true, "decisions": {"holdout": {"median": 0.5740027190451538, "n": 16, "pass": true, "wins": 16}, "train": {"median": 0.5629873237567604, "n": 16, "pass": true, "wins": 15}}, "rows": [["train", 0, 3901605, 4011681, [1, 0], 384], ["train", 1, 4231674, 2283059, [1, 0], 384], ["train", 2, 4343813, 2453667, [0, 1], 384], ["train", 3, 4185343, 2373345, [1, 0], 384], ["train", 4, 3969672, 2550504, [1, 0], 384], ["train", 5, 4125403, 2107444, [1, 0], 384], ["train", 6, 4149469, 2644425, [0, 1], 384], ["train", 7, 4376016, 2409440, [0, 1], 384], ["train", 8, 3845290, 2515911, [0, 1], 384], ["train", 9, 5767794, 2613604, [1, 0], 384], ["train", 10, 3825970, 2801803, [0, 1], 384], ["train", 11, 4218594, 2162256, [1, 0], 384], ["train", 12, 3935085, 2208015, [0, 1], 384], ["train", 13, 4094226, 2318212, [0, 1], 384], ["train", 14, 4979022, 2171791, [1, 0], 384], ["train", 15, 4147320, 2179658, [0, 1], 384], ["holdout", 0, 5850754, 2479011, [1, 0], 1536], ["holdout", 1, 3969728, 2392034, [1, 0], 1536], ["holdout", 2, 4043664, 2871904, [0, 1], 1536], ["holdout", 3, 3995997, 2181245, [0, 1], 1536], ["holdout", 4, 4146655, 2425575, [1, 0], 1536], ["holdout", 5, 4280592, 2344227, [1, 0], 1536], ["holdout", 6, 3821173, 2321087, [1, 0], 1536], ["holdout", 7, 3809285, 2189889, [0, 1], 1536], ["holdout", 8, 3830708, 2270039, [0, 1], 1536], ["holdout", 9, 3770797, 2113022, [0, 1], 1536], ["holdout", 10, 5136721, 2202417, [1, 0], 1536], ["holdout", 11, 3524555, 2251952, [1, 0], 1536], ["holdout", 12, 3898921, 2138991, [0, 1], 1536], ["holdout", 13, 3836196, 2335108, [1, 0], 1536], ["holdout", 14, 3850477, 2206799, [1, 0], 1536], ["holdout", 15, 4005526, 2198541, [0, 1], 1536]]}
+ok
+test_custody (__main__.Tests.test_custody) ... CUSTODY_II {"cases": ["VERIFIED", "VERIFIED", "HELD_QUORUM", "HELD_CONFLICT", "HELD_CONFLICT", "HELD_AUTH", "HELD_PROOF", "HELD_CONTEXT", "HELD_CONTEXT"], "proof_nodes": 8, "same_host_fixture_keys": true}
+ok
+test_epistemic (__main__.Tests.test_epistemic) ... EPISTEMIC_II {"controls": ["ALREADY_ACKED", "HELD_CONFLICT", "HELD_CONFLICT", "HELD_AUTH"], "crashes": [["before", 73, "HELD_UNKNOWN"], ["after", 73, "ACKED"]], "external_anchor": false, "joint_loss": "HELD_UNKNOWN"}
+ok
+test_native (__main__.Tests.test_native) ... ----------------------------------------
+Exception occurred during processing of request from ('127.0.0.1', 47614)
+Traceback (most recent call last):
+  File "/usr/lib/python3.13/socketserver.py", line 697, in process_request_thread
+    self.finish_request(request, client_address)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.13/socketserver.py", line 362, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+    ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.13/socketserver.py", line 766, in __init__
+    self.handle()
+    ~~~~~~~~~~~^^
+  File "/usr/lib/python3.13/http/server.py", line 438, in handle
+    self.handle_one_request()
+    ~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/usr/lib/python3.13/http/server.py", line 404, in handle_one_request
+    self.raw_requestline = self.rfile.readline(65537)
+                           ~~~~~~~~~~~~~~~~~~~^^^^^^^
+  File "/usr/lib/python3.13/socket.py", line 719, in readinto
+    return self._sock.recv_into(b)
+           ~~~~~~~~~~~~~~~~~~~^^^
+  File "/usr/lib/python3.13/ssl.py", line 1304, in recv_into
+    return self.read(nbytes, buffer)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~
+  File "/usr/lib/python3.13/ssl.py", line 1138, in read
+    return self._sslobj.read(len, buffer)
+           ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+----------------------------------------
+NATIVE_II {"attempts": ["normal", "before", "after", "conflict"], "controls": [["/sample/64", "RESPONSE", 401], ["/large", "HELD_SIZE", 200], ["/rate", "RESPONSE", 429], ["/redirect", "RESPONSE", 302]], "effects": 3, "writes": [["normal", "RESPONSE", 201, 200, "VERIFIED"], ["before", "UNCERTAIN", 0, 404, "HELD_UNKNOWN"], ["after", "UNCERTAIN", 0, 200, "VERIFIED"], ["conflict", "UNCERTAIN", 0, 200, "HELD_CONFLICT"]]}
+WAN_II {"status": "NOT_REQUESTED"}
+ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 3.232s
+
+OK
+
+EXIT_STATUS=0
