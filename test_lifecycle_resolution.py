@@ -262,5 +262,6 @@ if __name__=='__main__':
         elif mode=='denied': time.sleep(9)
         elif mode=='bad_exit': print('OK'); sys.exit(7)
         elif mode=='invalid': print('BAD')
+        else: print('OK')
         sys.exit(0)
     unittest.main(verbosity=2)
