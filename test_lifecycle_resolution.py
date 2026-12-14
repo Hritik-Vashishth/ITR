@@ -62,15 +62,16 @@ def supervise(mode, folder, budget=2.5, cap=4096):
                     if state is not None and group=={pid}: trace.append(['KILL','unnecessary'])
                     else:
                         try: os.killpg(pid,signal.SIGKILL); trace.append(['KILL','sent'])
-                        except PermissionError:
+                        except PermissionError as denied:
                             state=observe(pid); group=members(pid); trace.append(['KILL','EPERM',state is not None,len(group)])
-                            if not may_reconcile(sys.platform,True,state is not None,group,pid): raise
+                            if denied.errno!=errno.EPERM or not may_reconcile(sys.platform,True,state is not None,group,pid): raise
                             trace.append(['KILL','reconciled'])
                     until=time.monotonic()+2
                     while time.monotonic()<until:
                         state=observe(pid); group=members(pid)
                         if state is not None and group=={pid}:
-                            trace.append(['final',state[1:],len(group),observe(pid)==state]); containment='VERIFIED_GROUP'; break
+                            stable=observe(pid)==state; trace.append(['final',state[1:],len(group),stable])
+                            if stable: containment='VERIFIED_GROUP'; break
                         time.sleep(.01)
                 except (OSError,RuntimeError,ValueError) as e:
                     trace.append(['held',type(e).__name__,getattr(e,'errno',None)])
@@ -92,7 +93,9 @@ def supervise(mode, folder, budget=2.5, cap=4096):
                 if selector_fd is not None:
                     try: os.fstat(selector_fd)
                     except OSError as e: selector_closed=e.errno==errno.EBADF
-    return dict(mode=mode,capture=reason,containment=containment,trace=trace,reaped=reaped,post_reap_echild=child_gone,pipe_ebadf=closed,selector_ebadf=selector_closed,retained=len(data),ready=ready.exists(),exit=p.returncode,ns=int((time.monotonic()-start)*1e9))
+    code=p.returncode if p is not None else None
+    decision='VERIFIED' if reason=='EXACT' and code==0 and containment=='VERIFIED_GROUP' and reaped and child_gone and closed and selector_closed else 'HELD'
+    return dict(mode=mode,capture=reason,containment=containment,admission=decision,trace=trace,reaped=reaped,post_reap_echild=child_gone,pipe_ebadf=closed,selector_ebadf=selector_closed,retained=len(data),ready=ready.exists(),exit=code,ns=int((time.monotonic()-start)*1e9))
 
 
 # Native HTTPS fixture and explicit read-only owner WAN probe.
@@ -210,10 +213,10 @@ class Tests(unittest.TestCase):
         for plat,actual,exited,group,want in controls: self.assertEqual(may_reconcile(plat,actual,exited,group,7),want)
         with tempfile.TemporaryDirectory() as d:
             folder=pathlib.Path(d); rows=[]
-            for mode in ('ok','flood','tree','closed','denied'):
+            for mode in ('ok','flood','tree','closed','denied','bad_exit','invalid'):
                 r=supervise(mode,folder); rows.append(r); emit('WORKER_R2',r)
             time.sleep(5); markers=[(folder/(m+'.late')).exists() for m in ('tree','closed')]; emit('MARKERS',markers)
-            self.assertEqual([r['capture'] for r in rows],['EXACT','OUTPUT_LIMIT','TIMEOUT','TIMEOUT','TIMEOUT']); self.assertEqual([r['containment'] for r in rows],['VERIFIED_GROUP']*4+['HELD']); self.assertTrue(all(r['reaped'] and r['post_reap_echild'] and r['pipe_ebadf'] and r['selector_ebadf'] for r in rows)); self.assertTrue(rows[2]['ready'] and rows[3]['ready']); self.assertFalse(any(markers)); self.assertEqual(rows[1]['retained'],4096); emit('PREDICATE_CONTROLS',len(controls))
+            self.assertEqual([r['capture'] for r in rows],['EXACT','OUTPUT_LIMIT','TIMEOUT','TIMEOUT','TIMEOUT','EXACT','INVALID']); self.assertEqual([r['containment'] for r in rows],['VERIFIED_GROUP']*4+['HELD']+['VERIFIED_GROUP']*2); self.assertEqual([r['admission'] for r in rows],['VERIFIED']+['HELD']*6); self.assertEqual(rows[5]['exit'],7); self.assertTrue(all(r['reaped'] and r['post_reap_echild'] and r['pipe_ebadf'] and r['selector_ebadf'] for r in rows)); self.assertTrue(rows[2]['ready'] and rows[3]['ready']); self.assertFalse(any(markers)); self.assertEqual(rows[1]['retained'],4096); emit('PREDICATE_CONTROLS',len(controls))
     def test_native(self):
         exe=shutil.which('openssl')
         if not exe: self.skipTest('existing openssl unavailable')
@@ -257,6 +260,7 @@ if __name__=='__main__':
         elif mode=='flood':
             while True: os.write(1,b'x'*1024)
         elif mode=='denied': time.sleep(9)
-        else: print('OK')
+        elif mode=='bad_exit': print('OK'); sys.exit(7)
+        elif mode=='invalid': print('BAD')
         sys.exit(0)
     unittest.main(verbosity=2)
