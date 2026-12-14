@@ -35,7 +35,7 @@ Traceback (most recent call last):
            ~~~~~~~~~~~~~~~~~~~~^^^
   File "/usr/lib/python3.13/ssl.py", line 1304, in recv_into
     return self.read(nbytes, buffer)
-           ~~~~~~~~~~~~~~~~~~~~~~~~~
+           ~~~~~~~~~^^^^^^^^^^^^^^^^
   File "/usr/lib/python3.13/ssl.py", line 1138, in read
     return self._sslobj.read(len, buffer)
            ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
