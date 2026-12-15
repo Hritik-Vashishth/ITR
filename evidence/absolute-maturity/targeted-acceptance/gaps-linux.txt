@@ -1,0 +1,12 @@
+LINUX_GAP_ENV x86_64 3.12.16 zsh 5.9 (x86_64-debian-linux-gnu)
+LEGACY_LINUX {"pack_verify": true, "file_relay": true, "sha256": "7526872b7caa9f2b6dd16742d5a44b5d79280b9122ec0d819c8a31c77309d211", "bytes": 30}
+test_shell_binding (specialist_gap.Tests.test_shell_binding) ... SPECIALIST_SHELL_CHILD {"exit": 0, "stderr": "", "stdout": "\u001b[32m{ITR:ON}\u001b[39magent@d846ca206fe7 /workspace/scratch/c0315b3bd0ea % \n"}
+SPECIALIST_SHELL {"changed_prompt_preserved": true, "expiry_restored": true, "path_decoy": true, "repeat": true, "revoked": 3, "route_lock": true, "unsupported_source_denied": true}
+ok
+
+----------------------------------------------------------------------
+Ran 1 test in 0.561s
+
+OK
+LINUX_GAP_EXIT=0
+EXIT_STATUS=0
