@@ -1,0 +1,8 @@
+ENV {"machine":"x86_64","openssl":"OpenSSL 3.5.10 1 Dec 2026","os":"Linux","package":"1cce64ff4fb186aa4bd10fde863b84ae18ee300c98075ded9b3d7e44ca8d7301","python":"3.12.16"}
+G04_ESCAPE {"capture":"RETURNED","elapsed_s":0.0823,"escaped_active_after_capture":true,"exit":0,"gate":"HELD","reason":null,"scope":"bounded owned fixture only; no general escaped descendant isolation","self_exit_marker":true}
+G04_RSS {"allocation_bytes":50331648,"capture_rss_limit":false,"exit":0,"gate":"HELD","peak_child_rss_bytes":56229888,"scope":"fixed direct child; not a whole-tree cap"}
+G04 {"reason":"arbitrary descendant isolation, live authorization revocation and process-tree RSS not enforced by packaged capture; do not use as sandbox","status":"HELD"}
+G05 {"fresh_connects":120,"gets":240,"measured_candidate":"WITHHELD","no_auto_retry":true,"pairs":40,"reuse_connects":40,"runtime_changed":false,"scope":"loopback verified TLS","status":"QUALIFIED_PAIRED_READS","threshold":{"calibration":{"admit":false,"benefit_wins":1,"max_ratio":1.24398,"median_ratio":0.99588,"n":30,"p":1.0},"holdout":{"admit":false,"benefit_wins":0,"max_ratio":1.00254,"median_ratio":0.9963,"n":10,"p":1.0}}}
+WAN {"reason":"no authenticated WAN in this environment","status":"HELD"}
+SUMMARY {"detail_bytes":15120,"detail_sha256":"a0a2ef7adca7a0e5e49f5489177b807e0362f281ab77c4b749c9f61efa1ea7b5","endurance":false,"legacy_read_parity":false,"local_pair_pass":true,"supervision":"HELD","wan_pair_pass":false}
+EXIT_STATUS=0
