@@ -1,0 +1,17 @@
+test_endurance (__main__.Tests.test_endurance) ... ENDURANCE_R1 {"initial": {"acknowledged": 8, "duration_24h": false, "elapsed": 1.000125464000007, "errors": [], "fresh_24h": false, "new_posts": 8, "readbacks": 8, "scope": "local-socket-fixture-only"}, "reopen": {"acknowledged": 8, "duration_24h": false, "elapsed": 1.0001079620000155, "errors": [], "fresh_24h": false, "new_posts": 0, "readbacks": 8, "scope": "local-socket-fixture-only"}}
+ok
+test_full_legacy (__main__.Tests.test_full_legacy) ... skipped 'full pinned checkout unavailable'
+test_package (__main__.Tests.test_package) ... PACKAGE_R1 {"bytes": 26819, "full": false, "members": 8, "sha256": "26181b21649b49d15f5f2f980ae911bb21da39f88b0d68d90c881c212ec440b8"}
+ok
+test_scope (__main__.Tests.test_scope) ... SCOPE_R1 {"acknowledged": 1, "adapter": "injected callback", "dispatches": 2, "distinct_scopes": 2, "duplicate_held": 1, "invalid_review_held": 1, "remote": false, "revoked_denied": 1, "unknown_held": 1}
+ok
+test_shell (__main__.Tests.test_shell) ... skipped 'zsh unavailable'
+test_socket (__main__.Tests.test_socket) ... SOCKET_R1 {"cases": [["unix", "before", "HELD_UNKNOWN", "HELD_UNKNOWN"], ["unix", "after", "ACKED", "ALREADY_ACKED"], ["unix", "conflict", "HELD_CONFLICT", "HELD_CONFLICT"], ["tls", "before", "HELD_UNKNOWN", "HELD_UNKNOWN"], ["tls", "after", "ACKED", "ALREADY_ACKED"], ["tls", "conflict", "HELD_CONFLICT", "HELD_CONFLICT"]], "counts": {"Foundry/tls": 125, "Foundry/unix": 125, "JDX/tls": 125, "JDX/unix": 125, "OMNOMITY/tls": 125, "OMNOMITY/unix": 125, "RIP/tls": 125, "RIP/unix": 125}, "effects": 1004, "errors": ["ValueError", "ValueError", "ValueError", "ValueError", "ValueError", "ValueError"], "forged_held": 6, "posts": 1006, "reads": 1013, "remote": false, "states": {"ACKED": 1002, "INTENT": 4}}
+ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 18.367s
+
+OK (skipped=2)
+
+EXIT_STATUS=0
