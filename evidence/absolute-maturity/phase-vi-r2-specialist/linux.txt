@@ -1,0 +1,12 @@
+test_interpreter_guard (__main__.Tests.test_interpreter_guard) ... SPECIALIST_GUARD {"actual_old_apple": "not available or supported", "actual_supported": true, "python": "/opt/pyvenv/bin/python3", "synthetic_rejections": 3, "version": "3.13.5"}
+ok
+test_package_delta (__main__.Tests.test_package_delta) ... SPECIALIST_PACKAGE {"bytes": 50112, "delta": ["MANIFEST.json", "SCOPE.txt", "__main__.py", "finalization-prompt.zsh"], "kind": "core", "members": 12, "repeat": true, "sha256": "7d5dd4cc02a001e4165d86144580864b7f50bb555293edd07eeb09382ba7cd02"}
+ok
+test_shell_binding (__main__.Tests.test_shell_binding) ... skipped 'zsh unavailable; owner Mac pending'
+
+----------------------------------------------------------------------
+Ran 3 tests in 3.670s
+
+OK (skipped=1)
+
+EXIT_STATUS=0
