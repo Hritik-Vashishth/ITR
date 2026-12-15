@@ -1,0 +1,30 @@
+{
+  "blind_reopen": {
+    "ACKED": 80,
+    "HELD": 40
+  },
+  "child_exits": {
+    "81": 120
+  },
+  "codec": {
+    "raw": 600,
+    "zlib": 400
+  },
+  "corpus_digest": "7717416b69aacbf9c166e12fbc8166be6a4a1857e12d7e59891fe0d2198d1ec6",
+  "decision_posts": 15,
+  "decisions": {
+    "ACKED": 10,
+    "DENY": 200,
+    "HELD": 30
+  },
+  "detail_sha256": "27739fddd3f87f1b4122dd1b1eb2595e1ffeab79ace41409cde5c39c42f537e0",
+  "final": {
+    "ACKED": 100,
+    "HELD": 20
+  },
+  "final_posts": 210,
+  "initial_posts": 140,
+  "rows": 1360,
+  "serialized_raw": 3458800,
+  "serialized_selected": 1850400
+}
