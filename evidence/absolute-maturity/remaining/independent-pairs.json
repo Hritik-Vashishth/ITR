@@ -1,0 +1,16 @@
+{
+  "calibration": {
+    "benefit_wins": 1,
+    "max_ratio": 1.2439798883410402,
+    "median_ratio": 0.9958756140605705,
+    "n": 30,
+    "p": 0.9999999990686774
+  },
+  "holdout": {
+    "benefit_wins": 0,
+    "max_ratio": 1.002544535465773,
+    "median_ratio": 0.9962987827648515,
+    "n": 10,
+    "p": 1.0
+  }
+}
