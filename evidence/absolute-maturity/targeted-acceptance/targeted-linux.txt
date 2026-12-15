@@ -1,0 +1,6 @@
+ENV {"machine":"x86_64","openssl":"OpenSSL 3.5.10 1 Dec 2026","package":"1cce64ff4fb186aa4bd10fde863b84ae18ee300c98075ded9b3d7e44ca8d7301","platform":"Linux","python":"3.12.16","sqlite":"3.55.0"}
+CORPUS {"cases":1000,"choices":{"raw":600,"zlib":400},"chosen_bytes":1850400,"corpus_sha256":"7717416b69aacbf9c166e12fbc8166be6a4a1857e12d7e59891fe0d2198d1ec6","exact_roundtrip":1000,"raw_bytes":3458800,"scope":"new native ITR/2 wire synthetic in-memory; not actual project integration or network","seed":1262026}
+DECISIONS {"cases":240,"counts":{"ACKED":10,"DENY":200,"HELD":30},"integrity":665,"oracle_scope":"synthetic lease/review/known-state only","posts":15,"unauthorized_posts":0}
+CRASHES {"automatic_retries":0,"cases":120,"counts":{"ACKED":100,"HELD":20},"duplicates":0,"frames":2,"integrity":480,"known_read_only":20,"post_final":210,"post_initial":140,"scope":"real process exit; durable receiver surrogate; no actual HTTP or power failure","stages":6}
+SUMMARY {"detail_bytes":232520,"detail_sha256":"27739fddd3f87f1b4122dd1b1eb2595e1ffeab79ace41409cde5c39c42f537e0","elapsed":10.671,"exit":0,"tests":3}
+EXIT_STATUS=0
