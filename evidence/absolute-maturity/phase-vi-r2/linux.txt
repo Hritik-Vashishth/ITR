@@ -1,0 +1,16 @@
+test_distribution (__main__.Tests.test_distribution) ... DISTRIBUTION_R2 {"bad_digest_held": true, "full": false, "install": true, "rollback": true, "scope": "temporary directory only", "stale_pin_held": true, "symlink_held": true, "update": true}
+ok
+test_lease (__main__.Tests.test_lease) ... LEASE_R2 {"actual_expiry": true, "actual_owner_exit": true, "pid_identity": "liveness only", "rows": [["active", true, true], ["expiry-wall", false, false], ["expiry-mono", false, false], ["rollback-wall", false, false], ["rollback-mono", false, false], ["orphan", false, false], ["revoked", false, false]], "ttl_max": 900}
+ok
+test_native (__main__.Tests.test_native) ... NATIVE_R2 {"auth_fail": 1, "gets": 32, "posts": 6, "rows": ["normal-repeat", "before-held-across-scope", "after-held-across-scope", "wrong-known-id-held", "known-id-readonly-then-explicit-resume", "wrong_issue-held-across-scope", "public-held", "review-digest-held", "screen-held", "revoked-denied", "redirect-held", "rate-held", "server-held", "oversize-held", "malformed-held", "auth-held"], "stored": 5, "wan": false}
+ok
+test_package (__main__.Tests.test_package) ... PACKAGE_R2 {"bytes": 49498, "full": false, "members": 12, "missing_token_held": true, "packaged_lease": true, "sha256": "4a8ee569e2434c7599853f63f30a7d20de941b278a86496a90a4fe3b8498b0ae"}
+ok
+test_shell (__main__.Tests.test_shell) ... skipped 'zsh unavailable'
+
+----------------------------------------------------------------------
+Ran 5 tests in 6.676s
+
+OK (skipped=1)
+
+EXIT_STATUS=0
