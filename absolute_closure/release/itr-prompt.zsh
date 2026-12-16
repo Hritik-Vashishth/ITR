@@ -34,7 +34,16 @@ itr-status() {
 }
 itr-send() {
   [[ -n "$ITR_R2_SCOPE" && "$PROMPT" == "$ITR_R2_PREFIX"* && $# == 2 ]] || return 1
-  command python3 -B "$ITR_R2_PKG" native-send "$ITR_R2_SCOPE" "$1" "$2" --reviewed
+  (
+    unsetopt xtrace verbose
+    umask 077
+    if [[ -z "${GH_TOKEN:-}" ]]; then
+      GH_TOKEN=$(command gh auth token --hostname github.com) || exit 1
+    fi
+    [[ -n "$GH_TOKEN" ]] || exit 1
+    export GH_TOKEN
+    command python3 -I -B "$ITR_R2_PKG" native-send "$ITR_R2_SCOPE" "$1" "$2" --reviewed
+  )
 }
 _itr_r2_tick() {
   if [[ -n "$ITR_R2_SCOPE" ]] && (( EPOCHSECONDS < ITR_R2_START || EPOCHSECONDS >= ITR_R2_START + ITR_R2_TTL )); then itr-off; fi
@@ -52,7 +61,7 @@ itr() {
     off) shift; (( $# == 0 )) && itr-off ;;
     status) shift; (( $# == 0 )) && itr-status ;;
     send) shift; itr-send "$@" ;;
-    *) command python3 -I -B "$ITR_R2_PKG" "$@" ;;
+    *) command python3 -I -B "$ITR_R2_PKG" legacy "$@" ;;
   esac
 }
 # Refresh authorization at each prompt; hide indicator on failed status.
