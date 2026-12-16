@@ -19,6 +19,8 @@ class Auth(unittest.TestCase):
         self.assertTrue(self.check()());self.assertFalse(self.check(True)())
     def test_disabled_before_launch(self):
         self.write(dict(self.auth,enabled=False));self.assertFalse(self.check()())
+    def test_present_null_denied(self):
+        self.write(None);self.assertFalse(self.check()())
     def test_revocation(self):
         self.write(self.auth);f=self.check(True);self.assertTrue(f())
         self.write(dict(self.auth,enabled=False));self.assertFalse(f())
