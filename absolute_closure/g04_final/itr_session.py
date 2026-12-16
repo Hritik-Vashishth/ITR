@@ -48,7 +48,10 @@ def capture_authorization(root, cfg, route, *, strict=False):
             (root/'live.json').lstat()
         except FileNotFoundError:
             return None
-        return out.read(root/'live.json')
+        value = out.read(root/'live.json')
+        if not isinstance(value,dict):
+            raise ValueError('invalid live authorization')
+        return value
     def guard_presence():
         def present(p):
             try: p.lstat(); return True
