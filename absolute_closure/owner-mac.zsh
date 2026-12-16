@@ -11,10 +11,10 @@ py=/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/
 [[ -x "$py" ]] || py=$(command -v python3) || exit 3
 py=$("$py" -I -B -c 'import sys,pathlib; assert sys.platform=="darwin" and sys.version_info >=(3,10); print(pathlib.Path(sys.executable).resolve())') || exit 3
 fetch() {
-  local path=$1 dest=$2 expected=$3
-  gh api "repos/$repo/contents/$path?ref=$ref" -H 'Accept: application/vnd.github.raw+json' > "$dest" || return 3
+  local rel=$1 dest=$2 expected=$3
+  gh api "repos/$repo/contents/$rel?ref=$ref" -H 'Accept: application/vnd.github.raw+json' > "$dest" || return 3
   local got=$("$py" -I -B -c 'import hashlib,pathlib,sys;print(hashlib.sha256(pathlib.Path(sys.argv[1]).read_bytes()).hexdigest())' "$dest")
-  [[ "$got" == "$expected" ]] || { print -u2 "HELD: digest $path"; return 3; }
+  [[ "$got" == "$expected" ]] || { print -u2 "HELD: digest $rel"; return 3; }
 }
 fetch absolute_closure/candidate.pyz "$work/candidate.pyz" 8c062476e887adcda1b9f0bfe1ad9ba0e584fb0a922b7b2ace86367302260ee8 || exit 3
 fetch absolute_closure/qualify.py "$work/qualify.py" e034efac1144bbc6dc546f674352c9331e6e0e1233e5c015805da5bb7930c654 || exit 3
