@@ -1,0 +1,17 @@
+G07 synthetic fixture; independent_admin=false
+test_conflicting_and_replayed_signed_status (__main__.Probe.test_conflicting_and_replayed_signed_status) ... ok
+test_joint_trust_domain_rollback_negative (__main__.Probe.test_joint_trust_domain_rollback_negative) ... ok
+test_local_rollback_and_unavailable_never_dispatch (__main__.Probe.test_local_rollback_and_unavailable_never_dispatch) ... ok
+test_missing_authority_and_ambiguous_commit (__main__.Probe.test_missing_authority_and_ambiguous_commit) ... ok
+test_native_gate_no_dispatch_on_conflict (__main__.Probe.test_native_gate_no_dispatch_on_conflict) ... ok
+test_original_v1_connection_closed (__main__.Probe.test_original_v1_connection_closed) ... ok
+test_replay_and_concurrent_authority (__main__.Probe.test_replay_and_concurrent_authority) ... ok
+test_rotation_and_old_key_rejection (__main__.Probe.test_rotation_and_old_key_rejection) ... ok
+test_rotation_conflict_and_intent_hold (__main__.Probe.test_rotation_conflict_and_intent_hold) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 3.794s
+
+OK
+WITNESS2 joint_domain_compromise=UNDETECTABLE negative_control_retained
+WITNESS2 transitions=101 replay_denials=101 concurrent_single_winner=1
