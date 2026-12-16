@@ -9,7 +9,7 @@ def fetch(name,blob):
     assert hashlib.sha1(b"blob "+str(len(raw)).encode()+b"\0"+raw).hexdigest()==blob
     (root/name).write_bytes(raw)
 fetch("owner.py","eb6e16794e5f8c6368f4222afa59f6526ae2baa0")
-fetch("itr-prompt.zsh","f26cdbcd72cd1c91391aa7751610ceb8283daf19")
+fetch("itr-prompt.zsh","9af2971ca68a3bc001792a631477986ff18217ce")
 fetch("fixture_bridge.py","3791fb486758aacac1a2c244ad30ebec178ab4f5")
 fetch("closure_bridge.py","1f915956c0fcc7da8c272768ea991a985df17ff0")
 sys.path.insert(0,str(root))
@@ -26,6 +26,7 @@ if (( $+functions[itr] )); then unfunction itr; fi
 source "$1" "$2" "$3" || exit 1
 itr on || exit 2
 [[ "$PROMPT" == "$ITR_R2_PREFIX"* ]] || exit 3
+[[ "$ITR_R2_ROUTE" == "Hritik-Vashishth/ITR-BRIDGE#1" ]] || exit 8
 itr status || exit 4
 itr off || exit 5
 [[ "$PROMPT" == "RC_TEST % " ]] || exit 6
