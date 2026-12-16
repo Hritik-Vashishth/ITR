@@ -1,0 +1,13 @@
+test_fake_delegation_denied_before_execution (__main__.run.<locals>.Controls.test_fake_delegation_denied_before_execution) ... ok
+test_gate_rejects_before_workload (__main__.run.<locals>.Controls.test_gate_rejects_before_workload) ... ok
+test_gate_release_executes_reviewed_argv (__main__.run.<locals>.Controls.test_gate_release_executes_reviewed_argv) ... ok
+test_missing_memory_limit_denied (__main__.run.<locals>.Controls.test_missing_memory_limit_denied) ... ok
+test_no_live_authorization_fails_before_execution (__main__.run.<locals>.Controls.test_no_live_authorization_fails_before_execution) ... ok
+test_unsupported_darwin_strict_denial (__main__.run.<locals>.Controls.test_unsupported_darwin_strict_denial) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 0.043s
+
+OK
+G04_CONTROL_FIXTURES_PASS; not kernel containment qualification
+G04_KERNEL_HELD: FileNotFoundError [Errno 2] No such file or directory: '/sys'
