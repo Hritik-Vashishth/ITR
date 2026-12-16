@@ -9,7 +9,7 @@ def fetch(name,blob):
     assert hashlib.sha1(b"blob "+str(len(raw)).encode()+b"\0"+raw).hexdigest()==blob
     (root/name).write_bytes(raw)
 fetch("owner.py","eb6e16794e5f8c6368f4222afa59f6526ae2baa0")
-fetch("itr-prompt.zsh","af59fabc9b3d01876ee13fa77aa780aff8107be5")
+fetch("itr-prompt.zsh","f26cdbcd72cd1c91391aa7751610ceb8283daf19")
 fetch("fixture_bridge.py","3791fb486758aacac1a2c244ad30ebec178ab4f5")
 fetch("closure_bridge.py","1f915956c0fcc7da8c272768ea991a985df17ff0")
 sys.path.insert(0,str(root))
@@ -22,6 +22,7 @@ for name in ("fixture_bridge.py","closure_bridge.py"):compile((root/name).read_b
 (root/"leases").mkdir(mode=0o700)
 # Actual lease open/status/close; no transfer, no ambient capture.
 test='''PROMPT="RC_TEST % "
+if (( $+functions[itr] )); then unfunction itr; fi
 source "$1" "$2" "$3" || exit 1
 itr on || exit 2
 [[ "$PROMPT" == "$ITR_R2_PREFIX"* ]] || exit 3
