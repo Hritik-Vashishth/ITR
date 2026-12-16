@@ -27,10 +27,10 @@ itr-off() {
 }
 itr-status() {
   [[ -n "$ITR_R2_SCOPE" ]] || { print OFF; return 1; }
-  local status
-  status=$(command python3 -B "$ITR_R2_PKG" lease-status "$ITR_R2_SCOPE") || return 1
-  print -r -- "$status"
-  if [[ "$status" != *'"active": true'* ]]; then itr-off; return 1; fi
+  local lease_state
+  lease_state=$(command python3 -B "$ITR_R2_PKG" lease-status "$ITR_R2_SCOPE") || return 1
+  print -r -- "$lease_state"
+  if [[ "$lease_state" != *'"active": true'* ]]; then itr-off; return 1; fi
 }
 itr-send() {
   [[ -n "$ITR_R2_SCOPE" && "$PROMPT" == "$ITR_R2_PREFIX"* && $# == 2 ]] || return 1
