@@ -11,15 +11,28 @@ py=/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/
 [[ -x "$py" ]] || py=$(command -v python3) || exit 3
 py=$("$py" -I -B -c 'import sys,pathlib; assert sys.platform=="darwin" and sys.version_info >=(3,10); print(pathlib.Path(sys.executable).resolve())') || exit 3
 fetch() {
-  local rel=$1 dest=$2 expected=$3
-  gh api "repos/$repo/contents/$rel?ref=$ref" -H 'Accept: application/vnd.github.raw+json' > "$dest" || return 3
-  local got=$("$py" -I -B -c 'import hashlib,pathlib,sys;print(hashlib.sha256(pathlib.Path(sys.argv[1]).read_bytes()).hexdigest())' "$dest")
-  [[ "$got" == "$expected" ]] || { print -u2 "HELD: digest $rel"; return 3; }
+  local rel=$1 dest=$2 expected=$3 blob=$4
+  print -r -- "Fetching $rel"
+  gh api --hostname github.com "repos/$repo/git/blobs/$blob" -H 'Accept: application/vnd.github+json' > "$dest.json" || return 3
+  "$py" -I -B - "$dest.json" "$dest" "$expected" "$blob" <<'PY_DECODE'
+import base64,hashlib,json,pathlib,sys
+src,dest,expected,blob=sys.argv[1:]
+obj=json.loads(pathlib.Path(src).read_bytes())
+assert obj['encoding']=='base64' and obj['sha']==blob
+raw=base64.b64decode(''.join(obj['content'].split()),validate=True)
+assert len(raw)==obj['size']
+assert hashlib.sha1(b'blob '+str(len(raw)).encode()+b'\0'+raw).hexdigest()==blob
+assert hashlib.sha256(raw).hexdigest()==expected
+pathlib.Path(dest).write_bytes(raw)
+PY_DECODE
+  local rc=$?
+  [[ $rc == 0 ]] || { print -u2 "HELD: binary decode or digest $rel"; return 3; }
+  rm "$dest.json"
 }
-fetch absolute_closure/candidate.pyz "$work/candidate.pyz" 8c062476e887adcda1b9f0bfe1ad9ba0e584fb0a922b7b2ace86367302260ee8 || exit 3
-fetch absolute_closure/qualify.py "$work/qualify.py" e034efac1144bbc6dc546f674352c9331e6e0e1233e5c015805da5bb7930c654 || exit 3
-fetch absolute_closure/qualify_transport.py "$work/qualify_transport.py" bf8a7455704a7e6d08235288afed8ffe9ce298ffb1564bf6ab1db65bb5aa1dfc || exit 3
-fetch test_remaining_acceptance.py "$work/test_remaining_acceptance.py" 8699e81e9604889ae68d00536fe2e9048480ce5f5d80c2aee88c8ee9abba7068 || exit 3
+fetch absolute_closure/candidate.pyz "$work/candidate.pyz" 8c062476e887adcda1b9f0bfe1ad9ba0e584fb0a922b7b2ace86367302260ee8 3db509669a5df61a8c3f543201b45391841e08ca || exit 3
+fetch absolute_closure/qualify.py "$work/qualify.py" e034efac1144bbc6dc546f674352c9331e6e0e1233e5c015805da5bb7930c654 d5e31f02a4cfef3160203476137fab0c6bad67eb || exit 3
+fetch absolute_closure/qualify_transport.py "$work/qualify_transport.py" bf8a7455704a7e6d08235288afed8ffe9ce298ffb1564bf6ab1db65bb5aa1dfc a9e5d9b5d9ab5ce182a07a9fa10321dd3724111a || exit 3
+fetch test_remaining_acceptance.py "$work/test_remaining_acceptance.py" 8699e81e9604889ae68d00536fe2e9048480ce5f5d80c2aee88c8ee9abba7068 fefcb8f62c3e4995fd7a8933b03bf97fbff42fb5 || exit 3
 log="$work/receipt.txt"
 {
   print -r -- "ITR ABSOLUTE CLOSURE DELTA / $ref"
