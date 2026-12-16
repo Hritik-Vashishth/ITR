@@ -1,0 +1,74 @@
+{
+  "receipt": 7762973635,
+  "results": [
+    {
+      "scope": "Mac local",
+      "results": {
+        "calibration": {
+          "n": 30,
+          "median_ratio": 0.40351732344571173,
+          "max_ratio": 1.0881064503242854,
+          "wins": 29,
+          "p": 2.8870999813079834e-08,
+          "admit": true
+        },
+        "holdout": {
+          "n": 10,
+          "median_ratio": 0.40714572947311306,
+          "max_ratio": 0.48539795849505163,
+          "wins": 10,
+          "p": 0.0009765625,
+          "admit": true
+        }
+      },
+      "admit": true
+    },
+    {
+      "scope": "Mac WAN",
+      "results": {
+        "calibration": {
+          "n": 30,
+          "median_ratio": 0.9143990778130225,
+          "max_ratio": 1.243048960789549,
+          "wins": 13,
+          "p": 0.8192026959732175,
+          "admit": false
+        },
+        "holdout": {
+          "n": 10,
+          "median_ratio": 0.8910570270608524,
+          "max_ratio": 1.071323676164702,
+          "wins": 7,
+          "p": 0.171875,
+          "admit": false
+        }
+      },
+      "admit": false
+    },
+    {
+      "scope": "Linux local",
+      "results": {
+        "calibration": {
+          "n": 30,
+          "median_ratio": 0.9947896094628613,
+          "max_ratio": 1.0578308325669192,
+          "wins": 0,
+          "p": 1.0,
+          "admit": false
+        },
+        "holdout": {
+          "n": 10,
+          "median_ratio": 0.9961186115702216,
+          "max_ratio": 1.0269825516660143,
+          "wins": 0,
+          "p": 1.0,
+          "admit": false
+        }
+      },
+      "admit": false
+    }
+  ],
+  "linux_wan": "HELD",
+  "default_policy": "fresh",
+  "global_gate": "HELD"
+}
