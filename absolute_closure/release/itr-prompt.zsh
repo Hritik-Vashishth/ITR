@@ -54,7 +54,7 @@ add-zsh-hook precmd _itr_r2_tick
 add-zsh-hook zshexit _itr_r2_exit
 
 # Explicit route binding; no ambient capture or startup mutation.
-typeset -g ITR_RC_REPO='Hritik-Vashishth/JDX' ITR_RC_ISSUE=1
+typeset -g ITR_RC_REPO='Hritik-Vashishth/ITR-BRIDGE' ITR_RC_ISSUE=1
 itr() {
   case "${1-}" in
     on) shift; if (( $# == 0 )); then itr-on "$ITR_RC_REPO" "$ITR_RC_ISSUE"; else itr-on "$@"; fi ;;
