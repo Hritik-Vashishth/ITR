@@ -1,0 +1,12 @@
+{"package_sha256": "8c062476e887adcda1b9f0bfe1ad9ba0e584fb0a922b7b2ace86367302260ee8", "platform": "Linux-6.18.64-x86_64-with-glibc2.41", "python": "3.12.16", "historical_replay": false}
+test_preflight_denial (__main__.Probe.test_preflight_denial) ... ok
+test_reuse_and_fail_closed (__main__.Probe.test_reuse_and_fail_closed) ... ok
+test_revoke_idle (__main__.Probe.test_revoke_idle) ... ok
+test_sampled_rss (__main__.Probe.test_sampled_rss) ... ok
+test_witness_rollback_replay_and_concurrency (__main__.Probe.test_witness_rollback_replay_and_concurrency) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 1.647s
+
+OK
+WITNESS fixture transitions=101 replay_denials=101 stale_signature_denials=100 concurrent_single_winner=1 independent_admin=false

@@ -1,0 +1,3 @@
+G05 {"fresh_connects":120,"gets":240,"measured_candidate":"WITHHELD","no_auto_retry":true,"pairs":40,"reuse_connects":40,"runtime_changed":false,"scope":"changed runtime verified TLS","status":"QUALIFIED_PAIRED_READS","threshold":{"calibration":{"admit":false,"benefit_wins":0,"max_ratio":1.05783,"median_ratio":0.99479,"n":30,"p":1.0},"holdout":{"admit":false,"benefit_wins":0,"max_ratio":1.02698,"median_ratio":0.99612,"n":10,"p":1.0}}}
+WAN {"reason":"no authorized WAN in this executor","status":"HELD"}
+DELTA {"changed_runtime":true,"local_complete":true,"package_sha256":"8c062476e887adcda1b9f0bfe1ad9ba0e584fb0a922b7b2ace86367302260ee8","production_admission":false,"raw_sha256":"bc9b76589ca1302a16850cb62efb4cfa22ead519a4be4912bc93c9d49f55a779","wan_complete":false}
