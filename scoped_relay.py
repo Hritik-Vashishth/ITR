@@ -25,12 +25,56 @@ try:
     from owner_binding import REPO, ISSUE, ACCOUNT, ACCOUNT_ID
 except ModuleNotFoundError:
     REPO = ISSUE = ACCOUNT = ACCOUNT_ID = None
-VERSION = "owner-relay-2"
-LABEL = "org.itr.request-relay.owner-relay-2"
+VERSION = "owner-relay-3"
+LABEL = "org.itr.request-relay.owner-relay-3"
 LEASE_SECONDS = 900
 DOMAIN = f"gui/{os.getuid()}"
 JOB = f"{DOMAIN}/{LABEL}"
 GH = "/opt/homebrew/bin/gh"
+_OWNER_CACHE = {}
+
+
+def owner_identity(pid):
+    if type(pid) is not int or pid <= 1:
+        raise ValueError("invalid owner PID")
+    p = subprocess.run(["/bin/ps", "-p", str(pid), "-o", "lstart="],
+                       env={**os.environ, "LC_ALL": "C"}, capture_output=True, text=True, timeout=3)
+    value = p.stdout.strip()
+    if p.returncode or not value:
+        raise Stopped
+    return {"pid": pid, "birth": value}
+
+
+def owner_live(entry):
+    owner = entry["owner"]
+    pid = owner["pid"]
+    try:
+        os.kill(pid, 0)
+    except OSError:
+        return False
+    key = (pid, owner["birth"])
+    t = time.monotonic()
+    if key in _OWNER_CACHE and 0 <= t - _OWNER_CACHE[key] < 2:
+        return True
+    try:
+        ok = owner_identity(pid) == owner
+    except (Stopped, OSError, ValueError, subprocess.SubprocessError):
+        return False
+    if ok:
+        _OWNER_CACHE.clear()
+        _OWNER_CACHE[key] = t
+    return ok
+
+
+def authorize_owner(pid):
+    parent = os.getppid()
+    if pid is None or pid == parent:
+        return owner_identity(parent)
+    p = subprocess.run(["/bin/ps", "-p", str(parent), "-o", "ppid="],
+                       capture_output=True, text=True, timeout=3)
+    if p.returncode or p.stdout.strip() != str(pid):
+        raise ValueError("owner must be the parent Terminal or its direct supervisor")
+    return owner_identity(pid)
 
 
 class Stopped(Exception):
@@ -56,15 +100,18 @@ def config(root):
 
 def active(root):
     try:
-        entry = watch.read_json(root / "active-owner-relay-2.json")
+        entry = watch.read_json(root / "active-owner-relay-3.json")
     except FileNotFoundError:
         raise Stopped from None
     if entry.get("revoked"):
         raise Stopped
     if not re.fullmatch(r"[0-9a-f]{32}", entry["scope"]):
         raise ValueError("invalid scope")
-    if not (0 <= time.monotonic() - entry["start"] < LEASE_SECONDS
-            and 0 <= time.time() - entry["wall"] < LEASE_SECONDS):
+    if entry["mode"] == "session":
+        if not owner_live(entry):
+            raise Stopped
+    elif not (0 <= time.monotonic() - entry["start"] < LEASE_SECONDS
+              and 0 <= time.time() - entry["wall"] < LEASE_SECONDS):
         raise Stopped
     private_path(root / "scopes" / entry["scope"], directory=True)
     return entry
@@ -91,12 +138,14 @@ def status(root):
     return None
 
 
-def prepare(root, mode):
+def prepare(root, mode, owner=None):
     cfg = config(root)
+    if mode == "session" and owner is None:
+        owner = authorize_owner(None)
     try:
         entry = active(root)
-        if entry["mode"] != mode:
-            raise RuntimeError("use itr off before switching supervisor")
+        if entry["mode"] != mode or (mode == "session" and entry["owner"] != owner):
+            raise RuntimeError("use itr off before switching supervisor or owning Terminal")
         return entry
     except Stopped:
         scopes = private_directory(root / "scopes")
@@ -104,9 +153,11 @@ def prepare(root, mode):
         scope.mkdir(mode=0o700)
         entry = {"scope": scope.name, "mode": mode, "start": time.monotonic(),
                  "wall": time.time(), "cutoff": watch.stamp(watch.now())}
+        if mode == "session":
+            entry["owner"] = owner
         save(scope / "config.json", cfg)
         private_directory(scope / "outbox")
-        save(root / "active-owner-relay-2.json", entry)
+        save(root / "active-owner-relay-3.json", entry)
         return entry
 
 
@@ -151,7 +202,7 @@ def start_job(root):
 
 
 def off(root):
-    path = root / "active-owner-relay-2.json"
+    path = root / "active-owner-relay-3.json"
     try:
         entry = watch.read_json(path)
     except FileNotFoundError:
@@ -348,7 +399,9 @@ def main():
     os.umask(0o077)
     parser = argparse.ArgumentParser(prog="itr")
     sub = parser.add_subparsers(dest="action", required=True)
-    sub.add_parser("on").add_argument("--session", action="store_true")
+    on = sub.add_parser("on")
+    on.add_argument("--session", action="store_true")
+    on.add_argument("--owner-pid", type=int)
     for name in ("off", "status", "version", "serve"):
         sub.add_parser(name)
     verifier = sub.add_parser("verify")
@@ -365,6 +418,8 @@ def main():
         if args.action == "verify":
             verify(args.receipt, args.request)
             return 0
+        if args.action == "on" and not args.session and args.owner_pid is not None:
+            raise ValueError("owner PID only applies to Terminal session")
         if args.action == "on" and args.session and not sys.stdin.isatty():
             raise RuntimeError("session supervision requires a Terminal")
         root = watch.root()
@@ -394,7 +449,8 @@ def main():
                     return 0
                 if locked(root / "listener.lock"):
                     raise RuntimeError("listener lock already held; start deferred")
-                prepare(root, "session" if args.session else "launch")
+                prepare(root, "session" if args.session else "launch",
+                        authorize_owner(args.owner_pid) if args.session else None)
                 if not args.session:
                     try:
                         if not job_loaded(root):
@@ -404,7 +460,7 @@ def main():
                     except BaseException:
                         # Retain scope data, and clear only the activation if no worker started.
                         if not locked(root / "listener.lock"):
-                            (root / "active-owner-relay-2.json").unlink(missing_ok=True)
+                            (root / "active-owner-relay-3.json").unlink(missing_ok=True)
                         raise
             if args.session:
                 print("Terminal supervision selected; keep this terminal open", flush=True)

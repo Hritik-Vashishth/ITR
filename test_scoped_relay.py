@@ -61,6 +61,24 @@ class OwnerRelayTests(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()):
             return relay.process(self.root, self.scope, self.config, requests, lambda: None)
 
+    def test_terminal_lifetime_not_fifteen_minutes(self):
+        with patch.object(relay.time, "monotonic", return_value=self.entry["start"] + 86400), \
+             patch.object(relay.time, "time", return_value=self.entry["wall"] + 86400):
+            self.assertEqual(relay.active(self.root), self.entry)
+        with patch.object(relay, "owner_live", return_value=False):
+            with self.assertRaises(relay.Stopped):
+                relay.active(self.root)
+        relay.off(self.root)
+        with self.assertRaises(relay.Stopped):
+            relay.active(self.root)
+
+    def test_launch_lease_unchanged(self):
+        relay.off(self.root)
+        launch_entry = relay.prepare(self.root, "launch")
+        with patch.object(relay.time, "monotonic", return_value=launch_entry["start"] + 901):
+            with self.assertRaises(relay.Stopped):
+                relay.active(self.root)
+
     def test_offline_queue_recovery_and_correlated_receipt(self):
         self.failure = "preflight"
         self.assertFalse(self.poll(self.request))
